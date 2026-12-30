@@ -21,8 +21,14 @@ uint16_t Scheduler::choose_path( const PacketInfo & packet,
     }
     const uint64_t rtt = path.rtt_ms == 0 ? path.rto_ms : path.rtt_ms;
 
-    if ( selected == NO_PATH or free_slots > most_free_slots
-         or ( free_slots == most_free_slots and rtt < selected_rtt ) ) {
+    const bool better_for_retry =
+      packet.retransmission
+      and ( selected == NO_PATH or rtt < selected_rtt );
+    const bool better_for_new =
+      not packet.retransmission
+      and ( selected == NO_PATH or free_slots > most_free_slots
+            or ( free_slots == most_free_slots and rtt < selected_rtt ) );
+    if ( better_for_retry or better_for_new ) {
       most_free_slots = free_slots;
       selected_rtt = rtt;
       selected = path.path_id;
