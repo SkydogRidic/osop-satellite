@@ -1,0 +1,87 @@
+{
+  "weak": {
+    "label": "弱网",
+    "duration_s": 60,
+    "max_score": 80,
+    "paths": 1,
+    "uplink_file": "weak.up",
+    "downlink_file": "weak.down",
+    "delay_ms": 50,
+    "loss_rate": 0.02,
+    "buffer_bytes": 24000,
+    "baseline_modules": ["congestion", "loss_recovery", "scheduler", "reorder"],
+    "challenge_modules": ["congestion", "loss_recovery"],
+    "score_weights": {
+      "goodput": 0.30,
+      "queueing_delay": 0.25,
+      "loss_recovery": 0.45
+    }
+  },
+  "mobile": {
+    "label": "移动网络",
+    "duration_s": 140,
+    "max_score": 85,
+    "paths": 1,
+    "uplink_file": "Verizon-LTE-short.down",
+    "downlink_file": "Verizon-LTE-short.up",
+    "delay_ms": 20,
+    "loss_rate": 0.01,
+    "buffer_bytes": 50000,
+    "baseline_modules": ["congestion", "loss_recovery", "scheduler", "reorder"],
+    "challenge_modules": ["congestion", "loss_recovery"],
+    "score_weights": {
+      "adaptation": 0.40,
+      "queueing_delay": 0.25,
+      "loss_recovery": 0.35
+    }
+  },
+  "datacenter": {
+    "label": "数据中心多对一",
+    "duration_s": 60,
+    "max_score": 90,
+    "paths": 1,
+    "uplink_file": "datacenter.up",
+    "downlink_file": "datacenter.down",
+    "delay_ms": 2,
+    "loss_rate": 0.0,
+    "buffer_bytes": 24000,
+    "baseline_modules": ["congestion", "loss_recovery", "scheduler", "reorder"],
+    "challenge_modules": ["congestion", "loss_recovery"],
+    "background_flows": 2,
+    "background_mbps_each": 20,
+    "background_bytes": 1200,
+    "score_weights": {
+      "utilization": 0.40,
+      "queueing_delay": 0.35,
+      "stability": 0.25
+    }
+  },
+  "satellite": {
+    "label": "卫星多链路",
+    "duration_s": 60,
+    "max_score": 100,
+    "paths": 2,
+    "baseline_modules": ["congestion", "loss_recovery", "scheduler", "reorder"],
+    "challenge_modules": ["congestion", "loss_recovery", "scheduler", "reorder"],
+    "path_a": {
+      "uplink_file": "satellite_a.up",
+      "downlink_file": "satellite_a.down",
+      "delay_ms": 30,
+      "loss_rate": 0.01,
+      "buffer_bytes": 96000
+    },
+    "path_b": {
+      "uplink_file": "satellite_b.up",
+      "downlink_file": "satellite_b.down",
+      "delay_ms": 90,
+      "loss_rate": 0.02,
+      "buffer_bytes": 96000
+    },
+    "score_weights": {
+      "goodput": 0.25,
+      "scheduling": 0.25,
+      "loss_recovery": 0.25,
+      "reorder_and_delay": 0.25
+    }
+  }
+}
