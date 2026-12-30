@@ -25,6 +25,8 @@ private:
   uint64_t acked_packets_;
   uint64_t sent_attempts_;
   bool have_rtt_sample_;
+  bool have_path_id_ = false;
+  uint16_t path_id_ = NO_PATH;
 
   void update_rtt( uint64_t sample_ms );
   void increase_window( uint64_t newly_acked );
