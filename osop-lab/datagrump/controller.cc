@@ -9,7 +9,7 @@ using namespace std;
 
 namespace {
 constexpr double INITIAL_CWND = 4.0;
-constexpr double INITIAL_SSTHRESH = 64.0;
+constexpr double INITIAL_SSTHRESH = 1024.0;
 constexpr uint64_t INITIAL_RTO_MS = 300;
 constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
@@ -39,9 +39,12 @@ void Controller::update_rtt( const uint64_t sample_ms )
     srtt_ = sample_ms;
     rttvar_ = sample_ms / 2.0;
     have_rtt_sample_ = true;
+    min_rtt_ms_ = sample_ms;
+    have_min_rtt_ = true;
   } else {
     rttvar_ = 0.75 * rttvar_ + 0.25 * fabs( srtt_ - sample_ms );
     srtt_ = 0.875 * srtt_ + 0.125 * sample_ms;
+    min_rtt_ms_ = min( min_rtt_ms_, sample_ms );
   }
 
   // A trace is quantized to milliseconds in both directions. A perfectly
@@ -66,29 +69,38 @@ void Controller::increase_window( const uint64_t newly_acked )
 
 void Controller::reduce_window()
 {
-  // Satellite paths lose packets randomly even when the queue is shallow.
-  // Keep enough packets in flight to avoid collapsing to a few packets after
-  // every timeout. At the same time, a single random loss is not a reliable
-  // congestion signal, so back off by 25% instead of halving above the floor.
-  constexpr double MIN_CWND = 16.0;
-  if ( cwnd_ >= MIN_CWND ) {
-    ssthresh_ = max( MIN_CWND, cwnd_ * 0.75 );
-    cwnd_ = max( MIN_CWND, ssthresh_ );
-  } else {
-    // Before the window has reached the floor, retain the ordinary backoff.
-    ssthresh_ = max( 2.0, cwnd_ / 2.0 );
-    cwnd_ = max( 1.0, ssthresh_ );
+  // Window control is driven by queue delay below. Random loss on these
+  // paths is not by itself a congestion signal.
+}
+
+void Controller::adjust_window( const uint64_t now_ms )
+{
+  if ( not have_rtt_sample_ or not have_min_rtt_ ) {
+    return;
+  }
+  if ( last_control_ms_ == 0 ) {
+    last_control_ms_ = now_ms;
+    return;
+  }
+
+  const uint64_t interval =
+    max<uint64_t>( 10, static_cast<uint64_t>( srtt_ ) );
+  if ( now_ms < last_control_ms_ or now_ms - last_control_ms_ < interval ) {
+    return;
+  }
+  last_control_ms_ = now_ms;
+
+  const double queued_ms =
+    max( 0.0, srtt_ - static_cast<double>( min_rtt_ms_ ) );
+  if ( queued_ms > 30.0 ) {
+    cwnd_ = max( 16.0, cwnd_ * 0.8 );
+  } else if ( queued_ms < 8.0 ) {
+    cwnd_ = min( 4096.0, cwnd_ + max( 2.0, cwnd_ * 0.05 ) );
   }
 }
 
 unsigned int Controller::window_size() const
 {
-  // Experimental probe: after the first send identifies the path, hold a
-  // fixed window near the long wide-area BDP of that path.
-  if ( have_path_id_ ) {
-    return path_id_ == 0 ? 100u : 600u;
-  }
-
   const double bounded = max( 1.0, min( cwnd_, 65536.0 ) );
   if ( debug_ ) {
     cerr << "Current congestion window is " << bounded << endl;
@@ -102,6 +114,10 @@ void Controller::datagram_was_sent( const PacketInfo & packet )
   if ( not have_path_id_ ) {
     have_path_id_ = true;
     path_id_ = packet.path_id;
+    // Start near the nominal BDP of each satellite path. Delay feedback
+    // above and below then adapts the window to changing capacity.
+    cwnd_ = path_id_ == 0 ? 100.0 : 600.0;
+    ssthresh_ = cwnd_;
   }
 
   if ( debug_ ) {
@@ -130,7 +146,7 @@ void Controller::ack_received( const AckInfo & ack )
   }
   last_ack_timestamp_ = ack.timestamp_ack_received;
   acked_packets_ += ack.newly_acked;
-  increase_window( ack.newly_acked );
+  adjust_window( ack.timestamp_ack_received );
 
   if ( debug_ ) {
     cerr << "ACK through sequence " << ack.sequence_number_acked

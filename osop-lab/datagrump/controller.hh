@@ -27,10 +27,14 @@ private:
   bool have_rtt_sample_;
   bool have_path_id_ = false;
   uint16_t path_id_ = NO_PATH;
+  bool have_min_rtt_ = false;
+  uint64_t min_rtt_ms_ = 0;
+  uint64_t last_control_ms_ = 0;
 
   void update_rtt( uint64_t sample_ms );
   void increase_window( uint64_t newly_acked );
   void reduce_window();
+  void adjust_window( uint64_t now_ms );
 
 public:
   explicit Controller( bool debug = false );
