@@ -9,6 +9,8 @@ using namespace std;
 
 namespace {
 constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 3;
+constexpr unsigned int RTO_BATCH_LIMIT = 32;
+constexpr uint64_t RTO_DEFER_MS = 20;
 }
 
 uint64_t LossRecovery::early_retry_delay( const uint16_t path_id,
@@ -138,7 +140,17 @@ vector<InFlightPacket> LossRecovery::acknowledge_cumulative(
 vector<InFlightPacket> LossRecovery::expired( const uint64_t now_ms )
 {
   vector<InFlightPacket> result;
+  std::map<uint16_t, unsigned int> rto_served;
   for ( auto & entry : packets_ ) {
+    if ( entry.second.deadline_ms <= now_ms ) {
+      const uint16_t path = entry.second.info.path_id;
+      unsigned int & count = rto_served[path];
+      if ( count >= RTO_BATCH_LIMIT ) {
+        entry.second.deadline_ms = now_ms + RTO_DEFER_MS;
+        continue;
+      }
+      ++count;
+    }
     if ( entry.second.deadline_ms <= now_ms
          or ( entry.second.sack_retry
               and entry.second.early_retry_after_ms <= now_ms ) ) {
