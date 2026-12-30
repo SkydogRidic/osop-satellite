@@ -9,8 +9,8 @@ using namespace std;
 
 namespace {
 constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 3;
-constexpr unsigned int RTO_BATCH_LIMIT = 32;
-constexpr uint64_t RTO_DEFER_MS = 20;
+constexpr unsigned int RTO_BATCH_LIMIT = 64;
+constexpr uint64_t RTO_DEFER_MS = 10;
 }
 
 uint64_t LossRecovery::early_retry_delay( const uint16_t path_id,
@@ -93,13 +93,15 @@ vector<InFlightPacket> LossRecovery::acknowledge_cumulative(
     // No cumulative ACK yet means the bitmap starts at sequence zero.
     const uint64_t base = cumulative_ack == NO_SEQUENCE_NUMBER ? 0 : cumulative_ack + 1;
     const uint64_t sequence = base + bit;
-    ++new_evidence;
     if ( highest_acknowledged == NO_SEQUENCE_NUMBER
          or sequence > highest_acknowledged ) {
       highest_acknowledged = sequence;
     }
     const auto it = packets_.find( sequence );
     if ( it != packets_.end() ) {
+      // Count distinct newly SACKed data packets, not every set bit in each
+      // repeated bitmap (RFC 6675 style SACK scoreboard progress).
+      ++new_evidence;
       acknowledged.push_back( it->second );
       packets_.erase( it );
     }
@@ -108,13 +110,13 @@ vector<InFlightPacket> LossRecovery::acknowledge_cumulative(
   // A long multipath gap can put the triggering packet beyond the 64-bit bitmap.
   // The receiver echoes a sequence only if it retained or delivered that packet.
   if ( accepted_sequence != NO_SEQUENCE_NUMBER ) {
-    ++new_evidence;
     if ( highest_acknowledged == NO_SEQUENCE_NUMBER
          or accepted_sequence > highest_acknowledged ) {
       highest_acknowledged = accepted_sequence;
     }
     const auto it = packets_.find( accepted_sequence );
     if ( it != packets_.end() ) {
+      ++new_evidence;
       acknowledged.push_back( it->second );
       packets_.erase( it );
     }
