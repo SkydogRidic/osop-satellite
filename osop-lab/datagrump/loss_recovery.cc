@@ -8,9 +8,9 @@
 using namespace std;
 
 namespace {
-constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 3;
+constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 2;
 constexpr unsigned int RTO_BATCH_LIMIT = 32;
-constexpr uint64_t RTO_DEFER_MS = 15;
+constexpr uint64_t RTO_DEFER_MS = 12;
 }
 
 uint64_t LossRecovery::early_retry_delay( const uint16_t path_id,
