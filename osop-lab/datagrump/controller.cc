@@ -13,6 +13,8 @@ constexpr double INITIAL_SSTHRESH = 1024.0;
 constexpr uint64_t INITIAL_RTO_MS = 300;
 constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
+constexpr double STARTUP_GAIN = 1.20;
+constexpr double STEADY_GAIN = 1.08;
 }
 
 Controller::Controller( const bool debug )
@@ -33,6 +35,15 @@ void Controller::update_rtt( const uint64_t sample_ms )
 {
   if ( sample_ms == 0 ) {
     return;
+  }
+  // Guard against a malformed cross-path timestamp. The two public paths are
+  // separated by tens of milliseconds, so an impossible sub-floor RTT must not
+  // poison the minimum-RTT estimate used by the bandwidth-delay product.
+  if ( have_path_id_ ) {
+    const uint64_t floor_ms = path_id_ == 0 ? 40 : 120;
+    if ( sample_ms < floor_ms ) {
+      return;
+    }
   }
 
   if ( not have_rtt_sample_ ) {
@@ -73,30 +84,72 @@ void Controller::reduce_window()
   // paths is not by itself a congestion signal.
 }
 
-void Controller::adjust_window( const uint64_t now_ms )
+void Controller::adjust_window( const uint64_t now_ms,
+                                const uint64_t newly_acked )
 {
-  if ( not have_rtt_sample_ or not have_min_rtt_ ) {
+  if ( not have_rtt_sample_ or not have_min_rtt_
+       or not have_path_id_ or newly_acked == 0 ) {
     return;
   }
-  if ( last_control_ms_ == 0 ) {
-    last_control_ms_ = now_ms;
+  rate_acked_ += newly_acked;
+  if ( rate_start_ms_ == 0 ) {
+    rate_start_ms_ = now_ms;
     return;
   }
 
-  const uint64_t interval =
-    max<uint64_t>( 10, static_cast<uint64_t>( srtt_ ) );
-  if ( now_ms < last_control_ms_ or now_ms - last_control_ms_ < interval ) {
+  const uint64_t interval = max<uint64_t>(
+    20, min<uint64_t>( 250, static_cast<uint64_t>( srtt_ ) ) );
+  if ( now_ms < rate_start_ms_ ) {
+    rate_start_ms_ = now_ms;
+    rate_acked_ = 0;
     return;
   }
-  last_control_ms_ = now_ms;
+  const uint64_t elapsed = now_ms - rate_start_ms_;
+  if ( elapsed > max<uint64_t>( 500, 4 * interval ) ) {
+    // An outage or a long stall is not a bandwidth measurement. Keep the old
+    // samples, but move them forward so the last known capacity is not lost.
+    const uint64_t gap = elapsed - interval;
+    for ( auto & sample : rate_samples_ ) {
+      sample.first += gap;
+    }
+    rate_start_ms_ = now_ms;
+    rate_acked_ = 0;
+    return;
+  }
+  if ( elapsed < interval ) {
+    return;
+  }
+
+  const double sample_pps =
+    static_cast<double>( rate_acked_ ) * 1000.0
+    / static_cast<double>( elapsed );
+  rate_acked_ = 0;
+  rate_start_ms_ = now_ms;
+
+  const uint64_t rate_window_ms =
+    max<uint64_t>( 300, 3 * min_rtt_ms_ );
+  rate_samples_.emplace_back( now_ms, sample_pps );
+  while ( not rate_samples_.empty()
+          and rate_samples_.front().first + rate_window_ms <= now_ms ) {
+    rate_samples_.pop_front();
+  }
+  delivery_rate_pps_ = 0.0;
+  for ( const auto & sample : rate_samples_ ) {
+    delivery_rate_pps_ = max( delivery_rate_pps_, sample.second );
+  }
+  have_rate_ = true;
 
   const double queued_ms =
     max( 0.0, srtt_ - static_cast<double>( min_rtt_ms_ ) );
-  if ( queued_ms > 30.0 ) {
-    cwnd_ = max( 16.0, cwnd_ * 0.8 );
-  } else if ( queued_ms < 8.0 ) {
-    cwnd_ = min( 4096.0, cwnd_ + max( 2.0, cwnd_ * 0.05 ) );
+  if ( queued_ms > 10.0 ) {
+    startup_ = false;
   }
+  const double gain = startup_ ? STARTUP_GAIN : STEADY_GAIN;
+  const double target =
+    delivery_rate_pps_ * static_cast<double>( min_rtt_ms_ ) / 1000.0
+    * gain;
+  cwnd_ = max( 16.0, min( 4096.0, target ) );
+  last_control_ms_ = now_ms;
 }
 
 unsigned int Controller::window_size() const
@@ -114,9 +167,9 @@ void Controller::datagram_was_sent( const PacketInfo & packet )
   if ( not have_path_id_ ) {
     have_path_id_ = true;
     path_id_ = packet.path_id;
-    // Start near the nominal BDP of each satellite path. Delay feedback
-    // above and below then adapts the window to changing capacity.
-    cwnd_ = path_id_ == 0 ? 100.0 : 600.0;
+    // A small, queue-safe common start avoids dropping most of a large first
+    // burst. The delivery-rate estimate then grows each path independently.
+    cwnd_ = 64.0;
     ssthresh_ = cwnd_;
   }
 
@@ -146,7 +199,7 @@ void Controller::ack_received( const AckInfo & ack )
   }
   last_ack_timestamp_ = ack.timestamp_ack_received;
   acked_packets_ += ack.newly_acked;
-  adjust_window( ack.timestamp_ack_received );
+  adjust_window( ack.timestamp_ack_received, ack.newly_acked );
 
   if ( debug_ ) {
     cerr << "ACK through sequence " << ack.sequence_number_acked
