@@ -1,0 +1,17 @@
+{
+  "version": "v18",
+  "candidate": "v1432_12_t2_l28_gain110",
+  "base": "v07",
+  "created": "2026-12-31T05:00:00+08:00",
+  "scores": "official medians 90.3436 (89.5424/90.3436/90.4982) and 90.5129 (90.8353/90.5129/88.9784)",
+  "components": "{goodput:88.6754,scheduling:100.0,loss_recovery:97.489,reorder_and_delay:75.8871}",
+  "files": {
+    "controller.cc": "62a590f7b5f0ef538aba746d2646c3c7984553722caccc493ac77ce0b38f0d44",
+    "controller.hh": "cc33b7e9b449e656acd28313d59bdaa7cef1df70d852522ad88a8957d350d947",
+    "loss_recovery.cc": "adf94e954ce6064604bd4e086a211b191a3afc495ef0ec0c17be8564049b0ba1",
+    "loss_recovery.hh": "26113db821175b94f42c54b040fc8235aba4eb8c1b18e76a2957b9fbf1c0279f",
+    "reorder.cc": "dbb8f0153c39cee836286d27ebd7b90f7afaa3bbb458a445f9ee95e099d5a4f9",
+    "scheduler.cc": "86d051e831209f16e9e22150af85b1196760508e9c0b53abfae114bcd0801ef7"
+  },
+  "zip": "OSOP_卫星优化_v18.zip"
+}
