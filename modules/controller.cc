@@ -1,0 +1,157 @@
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+
+#include "controller.hh"
+#include "timestamp.hh"
+
+using namespace std;
+
+namespace {
+constexpr double INITIAL_CWND = 4.0;
+constexpr double INITIAL_SSTHRESH = 64.0;
+constexpr uint64_t INITIAL_RTO_MS = 300;
+constexpr uint64_t MIN_RTO_MS = 50;
+constexpr uint64_t MAX_RTO_MS = 1000;
+}
+
+Controller::Controller( const bool debug )
+  : debug_( debug ),
+    cwnd_( INITIAL_CWND ),
+    ssthresh_( INITIAL_SSTHRESH ),
+    srtt_( 0 ),
+    rttvar_( 0 ),
+    rto_ms_( INITIAL_RTO_MS ),
+    last_ack_sequence_( NO_SEQUENCE_NUMBER ),
+    last_ack_timestamp_( 0 ),
+    acked_packets_( 0 ),
+    sent_attempts_( 0 ),
+    have_rtt_sample_( false )
+{}
+
+void Controller::update_rtt( const uint64_t sample_ms )
+{
+  if ( sample_ms == 0 ) {
+    return;
+  }
+
+  if ( not have_rtt_sample_ ) {
+    srtt_ = sample_ms;
+    rttvar_ = sample_ms / 2.0;
+    have_rtt_sample_ = true;
+  } else {
+    rttvar_ = 0.75 * rttvar_ + 0.25 * fabs( srtt_ - sample_ms );
+    srtt_ = 0.875 * srtt_ + 0.125 * sample_ms;
+  }
+
+  // A trace is quantized to milliseconds in both directions. A perfectly
+  // steady RTT must not make the deadline coincide with arrival of the ACK.
+  const double candidate = ceil( srtt_ + max( 10.0, 4.0 * rttvar_ ) );
+  rto_ms_ = static_cast<uint64_t>( max<double>( MIN_RTO_MS,
+                                                 min<double>( MAX_RTO_MS, candidate ) ) );
+}
+
+void Controller::increase_window( const uint64_t newly_acked )
+{
+  if ( newly_acked == 0 ) {
+    return;
+  }
+
+  if ( cwnd_ < ssthresh_ ) {
+    cwnd_ += static_cast<double>( newly_acked );
+  } else {
+    cwnd_ += static_cast<double>( newly_acked ) / max( 1.0, cwnd_ );
+  }
+}
+
+void Controller::reduce_window()
+{
+  // Satellite paths lose packets randomly even when the queue is shallow.
+  // Keep enough packets in flight to avoid collapsing to a few packets after
+  // every timeout. At the same time, a single random loss is not a reliable
+  // congestion signal, so back off by 25% instead of halving above the floor.
+  constexpr double MIN_CWND = 16.0;
+  if ( cwnd_ >= MIN_CWND ) {
+    ssthresh_ = max( MIN_CWND, cwnd_ * 0.75 );
+    cwnd_ = max( MIN_CWND, ssthresh_ );
+  } else {
+    // Before the window has reached the floor, retain the ordinary backoff.
+    ssthresh_ = max( 2.0, cwnd_ / 2.0 );
+    cwnd_ = max( 1.0, ssthresh_ );
+  }
+}
+
+unsigned int Controller::window_size() const
+{
+  const double bounded = max( 1.0, min( cwnd_, 65536.0 ) );
+  if ( debug_ ) {
+    cerr << "Current congestion window is " << bounded << endl;
+  }
+  return static_cast<unsigned int>( bounded );
+}
+
+void Controller::datagram_was_sent( const PacketInfo & packet )
+{
+  ++sent_attempts_;
+
+  if ( debug_ ) {
+    cerr << "Sent sequence " << packet.sequence_number
+         << " transmission " << packet.transmission_id
+         << " on path " << packet.path_id
+         << ( packet.retransmission ? " (retransmission)" : "" )
+         << " at " << packet.send_timestamp << endl;
+  }
+}
+
+void Controller::ack_received( const AckInfo & ack )
+{
+  if ( ack.sequence_number_acked == NO_SEQUENCE_NUMBER or ack.newly_acked == 0 ) {
+    return;
+  }
+
+  if ( ack.rtt_sample_valid and not ack.acked_packet_was_retransmitted
+       and ack.timestamp_ack_received >= ack.send_timestamp_acked ) {
+    update_rtt( ack.timestamp_ack_received - ack.send_timestamp_acked );
+  }
+
+  if ( last_ack_sequence_ == NO_SEQUENCE_NUMBER
+       or ack.sequence_number_acked > last_ack_sequence_ ) {
+    last_ack_sequence_ = ack.sequence_number_acked;
+  }
+  last_ack_timestamp_ = ack.timestamp_ack_received;
+  acked_packets_ += ack.newly_acked;
+  increase_window( ack.newly_acked );
+
+  if ( debug_ ) {
+    cerr << "ACK through sequence " << ack.sequence_number_acked
+         << ", newly acked " << ack.newly_acked
+         << ", cwnd " << cwnd_
+         << ", RTO " << rto_ms_ << " ms" << endl;
+  }
+}
+
+void Controller::timeout_expired( const uint64_t now )
+{
+  reduce_window();
+  rto_ms_ = min<uint64_t>( MAX_RTO_MS, max<uint64_t>( MIN_RTO_MS, rto_ms_ * 2 ) );
+  last_ack_timestamp_ = now;
+
+  if ( debug_ ) {
+    cerr << "Timeout at " << now
+         << ", cwnd " << cwnd_
+         << ", RTO " << rto_ms_ << " ms" << endl;
+  }
+}
+
+void Controller::packet_lost( const uint64_t sequence_number )
+{
+  if ( debug_ ) {
+    cerr << "Packet loss detected for sequence " << sequence_number << endl;
+  }
+  reduce_window();
+}
+
+unsigned int Controller::timeout_ms() const
+{
+  return static_cast<unsigned int>( max<uint64_t>( MIN_RTO_MS, rto_ms_ ) );
+}

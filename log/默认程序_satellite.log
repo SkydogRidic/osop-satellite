@@ -1,0 +1,15 @@
+[2026-12-30 11:25:39] Task status changing: queued -> compiling
+[2026-12-30 11:25:39] 算法调试 · 仅运行一轮，不计入成绩与榜单
+[2026-12-30 11:25:45] Task status changing: compiling -> compiled
+[2026-12-30 11:25:45] Task status changing: compiled -> running
+[2026-12-30 11:26:45] 第 1 轮 · 学生调试输出
+── 主测 · 发送端 ──
+Sending path 0 to ::1:24801
+Sending path 1 to ::1:24802
+── 调试输出结束 ──
+[2026-12-30 11:26:45] 调试参考分 44.939 
+主测交付 16675 / 16687，交付率 99.9281%（仅供参考）
+未交付 12，首个未交付序号 16675
+重复交付 0，序号回退 0，重传 304，超时事件 176
+乱序到达 4540，重复到达 99
+[2026-12-30 11:26:45] Task status changing: running -> finished
