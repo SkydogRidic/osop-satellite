@@ -15,7 +15,7 @@ constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
 constexpr uint64_t MAX_RTO_OUTAGE_MS = 300;
 constexpr double STARTUP_GAIN = 1.20;
-constexpr double STEADY_GAIN = 1.08;
+constexpr double STEADY_GAIN = 1.10;
 }
 
 Controller::Controller( const bool debug )
