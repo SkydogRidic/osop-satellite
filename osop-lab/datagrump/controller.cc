@@ -62,7 +62,7 @@ void Controller::update_rtt( const uint64_t sample_ms )
   // A trace is quantized to milliseconds in both directions. A perfectly
   // steady RTT must not make the deadline coincide with arrival of the ACK.
   const double candidate = ceil(
-    max( srtt_ + max( 10.0, 4.0 * rttvar_ ), 1.10 * srtt_ + 10.0 ) );
+    max( srtt_ + max( 10.0, 4.0 * rttvar_ ), 1.05 * srtt_ + 10.0 ) );
   rto_ms_ = static_cast<uint64_t>( max<double>( MIN_RTO_MS,
                                                  min<double>( MAX_RTO_MS, candidate ) ) );
 }

@@ -1,0 +1,17 @@
+{
+  "version": "v14",
+  "candidate": "sack_rto32_floor105",
+  "base": "v07",
+  "created": "2026-12-30T21:00:38+08:00",
+  "scores": "89.1414,86.7755,89.6614; official median 89.1414",
+  "components": "{goodput:88.4875,scheduling:98.3496,loss_recovery:95.9817,reorder_and_delay:73.7467}",
+  "files": {
+    "controller.cc": "2a7311cc036420f931aaa0818b7f78cbbec70a4ace829584edcf590413eea239",
+    "controller.hh": "41b6fa74b7f62f5a4f690c176a6837ab51867cea6165fcb155960a960d029c11",
+    "loss_recovery.cc": "6c75378856cac28b69ebdb4c9da04007b23fdc1a4e6f4499df107f2f04267c4c",
+    "loss_recovery.hh": "5a064df112b79ca5f8e80ca3a12ff09dc4b6b89804fc0a6ec0f4f0247b1fc7b3",
+    "reorder.cc": "dbb8f0153c39cee836286d27ebd7b90f7afaa3bbb458a445f9ee95e099d5a4f9",
+    "scheduler.cc": "86d051e831209f16e9e22150af85b1196760508e9c0b53abfae114bcd0801ef7"
+  },
+  "zip": "OSOP_卫星优化_v14.zip"
+}
