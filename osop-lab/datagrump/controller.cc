@@ -13,6 +13,7 @@ constexpr double INITIAL_SSTHRESH = 1024.0;
 constexpr uint64_t INITIAL_RTO_MS = 300;
 constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
+constexpr uint64_t MAX_RTO_OUTAGE_MS = 300;
 constexpr double STARTUP_GAIN = 1.20;
 constexpr double STEADY_GAIN = 1.08;
 }
@@ -212,7 +213,16 @@ void Controller::ack_received( const AckInfo & ack )
 void Controller::timeout_expired( const uint64_t now )
 {
   reduce_window();
-  rto_ms_ = min<uint64_t>( MAX_RTO_MS, max<uint64_t>( MIN_RTO_MS, rto_ms_ * 2 ) );
+  const uint64_t normal_rtt = max<uint64_t>(
+    80, static_cast<uint64_t>( srtt_ ) );
+  const bool silent_path =
+    path_id_ == 1
+    or ( last_ack_timestamp_ > 0
+         and now > last_ack_timestamp_
+         and now - last_ack_timestamp_ > 2 * normal_rtt );
+  const uint64_t max_rto =
+    silent_path ? MAX_RTO_OUTAGE_MS : MAX_RTO_MS;
+  rto_ms_ = min<uint64_t>( max_rto, max<uint64_t>( MIN_RTO_MS, rto_ms_ * 2 ) );
   last_ack_timestamp_ = now;
 
   if ( debug_ ) {
