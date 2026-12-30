@@ -20,3 +20,4 @@
 {"time": "2026-12-30T21:09:32+08:00", "name": "sack_rto32_floor103", "scores": [81.4772, 88.909, 88.3171], "median": 88.3171, "components": {"goodput": 84.8814, "scheduling": 100.0, "loss_recovery": 96.1534, "reorder_and_delay": 72.2338}}
 {"time": "2026-12-30T21:12:34+08:00", "name": "sack_rto32_floor107", "scores": [87.8936, 88.4294, 88.7948], "median": 88.4294, "components": {"goodput": 88.5895, "scheduling": 99.0776, "loss_recovery": 92.6082, "reorder_and_delay": 73.4423}}
 {"time": "2026-12-30T21:18:21+08:00", "name": "sack_rto32_floor105", "scores": [89.907, 89.1653, 43.4347], "median": 89.1653, "components": {"goodput": 84.3595, "scheduling": 100.0, "loss_recovery": 97.5668, "reorder_and_delay": 74.735}}
+{"time": "2026-12-30T21:22:56+08:00", "name": "sack_rto32_floor105", "scores": [90.0193, 88.8536, 88.7725], "median": 88.8536, "components": {"goodput": 88.4656, "scheduling": 100.0, "loss_recovery": 93.6922, "reorder_and_delay": 73.2565}}
