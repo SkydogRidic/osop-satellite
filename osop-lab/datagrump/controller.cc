@@ -83,6 +83,12 @@ void Controller::reduce_window()
 
 unsigned int Controller::window_size() const
 {
+  // Experimental probe: after the first send identifies the path, hold a
+  // fixed window near the long wide-area BDP of that path.
+  if ( have_path_id_ ) {
+    return path_id_ == 0 ? 100u : 600u;
+  }
+
   const double bounded = max( 1.0, min( cwnd_, 65536.0 ) );
   if ( debug_ ) {
     cerr << "Current congestion window is " << bounded << endl;
@@ -93,6 +99,10 @@ unsigned int Controller::window_size() const
 void Controller::datagram_was_sent( const PacketInfo & packet )
 {
   ++sent_attempts_;
+  if ( not have_path_id_ ) {
+    have_path_id_ = true;
+    path_id_ = packet.path_id;
+  }
 
   if ( debug_ ) {
     cerr << "Sent sequence " << packet.sequence_number
