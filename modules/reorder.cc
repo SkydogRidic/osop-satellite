@@ -4,7 +4,7 @@ using namespace std;
 
 // Zero keeps the reliable baseline. A positive limit permits delivery
 // across a gap once this many distinct packets are waiting behind it.
-static constexpr size_t SKIP_AFTER_BUFFERED = 0;
+static constexpr size_t SKIP_AFTER_BUFFERED = 1024;
 
 ReorderBuffer::ReorderBuffer()
   : next_expected_( 0 ),

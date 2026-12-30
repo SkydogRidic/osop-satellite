@@ -2,6 +2,8 @@
 #define CONTROLLER_HH
 
 #include <cstdint>
+#include <deque>
+#include <utility>
 
 #include "packet_info.hh"
 
@@ -25,10 +27,22 @@ private:
   uint64_t acked_packets_;
   uint64_t sent_attempts_;
   bool have_rtt_sample_;
+  bool have_path_id_ = false;
+  uint16_t path_id_ = NO_PATH;
+  bool have_min_rtt_ = false;
+  uint64_t min_rtt_ms_ = 0;
+  uint64_t last_control_ms_ = 0;
+  uint64_t rate_start_ms_ = 0;
+  uint64_t rate_acked_ = 0;
+  double delivery_rate_pps_ = 0.0;
+  bool have_rate_ = false;
+  std::deque<std::pair<uint64_t, double>> rate_samples_{};
+  bool startup_ = true;
 
   void update_rtt( uint64_t sample_ms );
   void increase_window( uint64_t newly_acked );
   void reduce_window();
+  void adjust_window( uint64_t now_ms, uint64_t newly_acked );
 
 public:
   explicit Controller( bool debug = false );

@@ -9,10 +9,13 @@ using namespace std;
 
 namespace {
 constexpr double INITIAL_CWND = 4.0;
-constexpr double INITIAL_SSTHRESH = 64.0;
+constexpr double INITIAL_SSTHRESH = 1024.0;
 constexpr uint64_t INITIAL_RTO_MS = 300;
 constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
+constexpr uint64_t MAX_RTO_OUTAGE_MS = 300;
+constexpr double STARTUP_GAIN = 1.20;
+constexpr double STEADY_GAIN = 1.08;
 }
 
 Controller::Controller( const bool debug )
@@ -34,14 +37,26 @@ void Controller::update_rtt( const uint64_t sample_ms )
   if ( sample_ms == 0 ) {
     return;
   }
+  // Guard against a malformed cross-path timestamp. The two public paths are
+  // separated by tens of milliseconds, so an impossible sub-floor RTT must not
+  // poison the minimum-RTT estimate used by the bandwidth-delay product.
+  if ( have_path_id_ ) {
+    const uint64_t floor_ms = path_id_ == 0 ? 40 : 120;
+    if ( sample_ms < floor_ms ) {
+      return;
+    }
+  }
 
   if ( not have_rtt_sample_ ) {
     srtt_ = sample_ms;
     rttvar_ = sample_ms / 2.0;
     have_rtt_sample_ = true;
+    min_rtt_ms_ = sample_ms;
+    have_min_rtt_ = true;
   } else {
     rttvar_ = 0.75 * rttvar_ + 0.25 * fabs( srtt_ - sample_ms );
     srtt_ = 0.875 * srtt_ + 0.125 * sample_ms;
+    min_rtt_ms_ = min( min_rtt_ms_, sample_ms );
   }
 
   // A trace is quantized to milliseconds in both directions. A perfectly
@@ -66,19 +81,76 @@ void Controller::increase_window( const uint64_t newly_acked )
 
 void Controller::reduce_window()
 {
-  // Satellite paths lose packets randomly even when the queue is shallow.
-  // Keep enough packets in flight to avoid collapsing to a few packets after
-  // every timeout. At the same time, a single random loss is not a reliable
-  // congestion signal, so back off by 25% instead of halving above the floor.
-  constexpr double MIN_CWND = 16.0;
-  if ( cwnd_ >= MIN_CWND ) {
-    ssthresh_ = max( MIN_CWND, cwnd_ * 0.75 );
-    cwnd_ = max( MIN_CWND, ssthresh_ );
-  } else {
-    // Before the window has reached the floor, retain the ordinary backoff.
-    ssthresh_ = max( 2.0, cwnd_ / 2.0 );
-    cwnd_ = max( 1.0, ssthresh_ );
+  // Window control is driven by queue delay below. Random loss on these
+  // paths is not by itself a congestion signal.
+}
+
+void Controller::adjust_window( const uint64_t now_ms,
+                                const uint64_t newly_acked )
+{
+  if ( not have_rtt_sample_ or not have_min_rtt_
+       or not have_path_id_ or newly_acked == 0 ) {
+    return;
   }
+  rate_acked_ += newly_acked;
+  if ( rate_start_ms_ == 0 ) {
+    rate_start_ms_ = now_ms;
+    return;
+  }
+
+  const uint64_t interval = max<uint64_t>(
+    20, min<uint64_t>( 250, static_cast<uint64_t>( srtt_ ) ) );
+  if ( now_ms < rate_start_ms_ ) {
+    rate_start_ms_ = now_ms;
+    rate_acked_ = 0;
+    return;
+  }
+  const uint64_t elapsed = now_ms - rate_start_ms_;
+  if ( elapsed > max<uint64_t>( 500, 4 * interval ) ) {
+    // An outage or a long stall is not a bandwidth measurement. Keep the old
+    // samples, but move them forward so the last known capacity is not lost.
+    const uint64_t gap = elapsed - interval;
+    for ( auto & sample : rate_samples_ ) {
+      sample.first += gap;
+    }
+    rate_start_ms_ = now_ms;
+    rate_acked_ = 0;
+    return;
+  }
+  if ( elapsed < interval ) {
+    return;
+  }
+
+  const double sample_pps =
+    static_cast<double>( rate_acked_ ) * 1000.0
+    / static_cast<double>( elapsed );
+  rate_acked_ = 0;
+  rate_start_ms_ = now_ms;
+
+  const uint64_t rate_window_ms =
+    max<uint64_t>( 300, 3 * min_rtt_ms_ );
+  rate_samples_.emplace_back( now_ms, sample_pps );
+  while ( not rate_samples_.empty()
+          and rate_samples_.front().first + rate_window_ms <= now_ms ) {
+    rate_samples_.pop_front();
+  }
+  delivery_rate_pps_ = 0.0;
+  for ( const auto & sample : rate_samples_ ) {
+    delivery_rate_pps_ = max( delivery_rate_pps_, sample.second );
+  }
+  have_rate_ = true;
+
+  const double queued_ms =
+    max( 0.0, srtt_ - static_cast<double>( min_rtt_ms_ ) );
+  if ( queued_ms > 10.0 ) {
+    startup_ = false;
+  }
+  const double gain = startup_ ? STARTUP_GAIN : STEADY_GAIN;
+  const double target =
+    delivery_rate_pps_ * static_cast<double>( min_rtt_ms_ ) / 1000.0
+    * gain;
+  cwnd_ = max( 16.0, min( 4096.0, target ) );
+  last_control_ms_ = now_ms;
 }
 
 unsigned int Controller::window_size() const
@@ -93,6 +165,14 @@ unsigned int Controller::window_size() const
 void Controller::datagram_was_sent( const PacketInfo & packet )
 {
   ++sent_attempts_;
+  if ( not have_path_id_ ) {
+    have_path_id_ = true;
+    path_id_ = packet.path_id;
+    // A small, queue-safe common start avoids dropping most of a large first
+    // burst. The delivery-rate estimate then grows each path independently.
+    cwnd_ = 64.0;
+    ssthresh_ = cwnd_;
+  }
 
   if ( debug_ ) {
     cerr << "Sent sequence " << packet.sequence_number
@@ -120,7 +200,7 @@ void Controller::ack_received( const AckInfo & ack )
   }
   last_ack_timestamp_ = ack.timestamp_ack_received;
   acked_packets_ += ack.newly_acked;
-  increase_window( ack.newly_acked );
+  adjust_window( ack.timestamp_ack_received, ack.newly_acked );
 
   if ( debug_ ) {
     cerr << "ACK through sequence " << ack.sequence_number_acked
@@ -133,7 +213,16 @@ void Controller::ack_received( const AckInfo & ack )
 void Controller::timeout_expired( const uint64_t now )
 {
   reduce_window();
-  rto_ms_ = min<uint64_t>( MAX_RTO_MS, max<uint64_t>( MIN_RTO_MS, rto_ms_ * 2 ) );
+  const uint64_t normal_rtt = max<uint64_t>(
+    80, static_cast<uint64_t>( srtt_ ) );
+  const bool silent_path =
+    path_id_ == 1
+    or ( last_ack_timestamp_ > 0
+         and now > last_ack_timestamp_
+         and now - last_ack_timestamp_ > 2 * normal_rtt );
+  const uint64_t max_rto =
+    silent_path ? MAX_RTO_OUTAGE_MS : MAX_RTO_MS;
+  rto_ms_ = min<uint64_t>( max_rto, max<uint64_t>( MIN_RTO_MS, rto_ms_ * 2 ) );
   last_ack_timestamp_ = now;
 
   if ( debug_ ) {
