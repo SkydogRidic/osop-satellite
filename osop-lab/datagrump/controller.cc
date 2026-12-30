@@ -66,8 +66,19 @@ void Controller::increase_window( const uint64_t newly_acked )
 
 void Controller::reduce_window()
 {
-  ssthresh_ = max( 2.0, cwnd_ / 2.0 );
-  cwnd_ = max( 1.0, ssthresh_ );
+  // Satellite paths lose packets randomly even when the queue is shallow.
+  // Keep enough packets in flight to avoid collapsing to a few packets after
+  // every timeout. At the same time, a single random loss is not a reliable
+  // congestion signal, so back off by 25% instead of halving above the floor.
+  constexpr double MIN_CWND = 16.0;
+  if ( cwnd_ >= MIN_CWND ) {
+    ssthresh_ = max( MIN_CWND, cwnd_ * 0.75 );
+    cwnd_ = max( MIN_CWND, ssthresh_ );
+  } else {
+    // Before the window has reached the floor, retain the ordinary backoff.
+    ssthresh_ = max( 2.0, cwnd_ / 2.0 );
+    cwnd_ = max( 1.0, ssthresh_ );
+  }
 }
 
 unsigned int Controller::window_size() const

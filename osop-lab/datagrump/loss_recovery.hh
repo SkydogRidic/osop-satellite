@@ -18,12 +18,21 @@ struct InFlightPacket
   std::string wire_data{};
   uint64_t deadline_ms = 0;
   unsigned int retransmission_count = 0;
+  // A SACK can reveal a hole before its RTO expires. Accumulate evidence for
+  // the earliest outstanding hole and allow the sender to repair it early.
+  unsigned int sack_evidence = 0;
+  bool sack_retry = false;
+  bool sack_retry_used = false;
+  uint64_t early_retry_after_ms = 0;
 };
 
 class LossRecovery
 {
 private:
   std::map<uint64_t, InFlightPacket> packets_{};
+  std::map<uint16_t, double> path_rtt_ms_{};
+
+  uint64_t early_retry_delay( uint16_t path_id, uint64_t rto_ms ) const;
 
 public:
   void remember( const PacketInfo & info,

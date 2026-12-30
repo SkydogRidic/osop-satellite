@@ -1,0 +1,48 @@
+#ifndef CONTROLLER_HH
+#define CONTROLLER_HH
+
+#include <cstdint>
+
+#include "packet_info.hh"
+
+/* Congestion controller.
+ *
+ * The controller owns congestion state and returns decisions.  It does not
+ * own packet bytes and it never sends on a socket.  Keeping the state in the
+ * object, instead of file globals, allows one controller per path.
+ */
+class Controller
+{
+private:
+  bool debug_;
+  double cwnd_;
+  double ssthresh_;
+  double srtt_;
+  double rttvar_;
+  uint64_t rto_ms_;
+  uint64_t last_ack_sequence_;
+  uint64_t last_ack_timestamp_;
+  uint64_t acked_packets_;
+  uint64_t sent_attempts_;
+  bool have_rtt_sample_;
+
+  void update_rtt( uint64_t sample_ms );
+  void increase_window( uint64_t newly_acked );
+  void reduce_window();
+
+public:
+  explicit Controller( bool debug = false );
+
+  unsigned int window_size() const;
+
+  void datagram_was_sent( const PacketInfo & packet );
+  void ack_received( const AckInfo & ack );
+  void timeout_expired( uint64_t now );
+  void packet_lost( uint64_t sequence_number );
+
+  unsigned int timeout_ms() const;
+  uint64_t rtt_ms() const { return have_rtt_sample_ ? static_cast<uint64_t>( srtt_ ) : 0; }
+  double congestion_window() const { return cwnd_; }
+};
+
+#endif /* CONTROLLER_HH */
