@@ -25,6 +25,10 @@ VERSIONS = [
     ("v12", "v1.2-floor112-rto32", "feat(satellite): combine RTO floor 1.12 with RTO32/20 (v1.2)"),
     ("v13", "v1.3-floor110-rto32", "feat(satellite): tune the RTO floor to 1.10x SRTT (v1.3)"),
     ("v14", "v1.4-floor105-rto32", "feat(satellite): tune the RTO floor to 1.05x SRTT (v1.4)"),
+    ("v15", "v1.5-rto15", "feat(satellite): shorten RTO batch interval to 15ms (v1.5)"),
+    ("v16", "v1.6-gain110", "feat(satellite): raise steady BDP gain to 1.10 (v1.6)"),
+    ("v17", "v1.7-defer12-gain110", "feat(satellite): combine RTO 12ms, SACK threshold 2, gain 1.10 (v1.7)"),
+    ("v18", "v1.8-batch28-gain110", "feat(satellite): tighten RTO batch to 28 at 12ms with gain 1.10 (v1.8)"),
 ]
 
 

@@ -9,6 +9,7 @@ osop-lab/reorder-worker
 osop-lab/results/
 log/experiments/*.json
 log/official/*.json
+log/official/invalid_no_overlay/
 log/wsl_baseline*.log
 __pycache__/
 *.pyc
