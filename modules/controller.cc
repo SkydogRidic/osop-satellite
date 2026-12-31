@@ -151,7 +151,8 @@ void Controller::adjust_window( const uint64_t now_ms,
   const double target =
     delivery_rate_pps_ * static_cast<double>( min_rtt_ms_ ) / 1000.0
     * gain;
-  cwnd_ = max( 16.0, min( 4096.0, target ) );
+  const double ceiling = queued_ms < 5.0 ? 1.5 * target : target;
+  cwnd_ = max( 16.0, min( 4096.0, max( target, min( cwnd_, ceiling ) ) ) );
   last_control_ms_ = now_ms;
 }
 
@@ -194,6 +195,12 @@ void Controller::ack_received( const AckInfo & ack )
   if ( ack.rtt_sample_valid and not ack.acked_packet_was_retransmitted
        and ack.timestamp_ack_received >= ack.send_timestamp_acked ) {
     update_rtt( ack.timestamp_ack_received - ack.send_timestamp_acked );
+    // Clock growth with direct ACKs, not a whole BDP step in one burst.
+    // Re-open probing whenever the queue drains after a rate transition.
+    if ( have_min_rtt_ and srtt_ < min_rtt_ms_ + 5.0 ) {
+      const double step = srtt_ < min_rtt_ms_ + 2.0 ? 0.5 : 0.125;
+      cwnd_ = min( 4096.0, cwnd_ + step );
+    }
   }
 
   if ( last_ack_sequence_ == NO_SEQUENCE_NUMBER

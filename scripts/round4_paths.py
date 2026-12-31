@@ -1,0 +1,119 @@
+"""Generate fourth-round overlays from the immutable v2.0 submission."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / 'submission/satellite_v20'
+
+
+def replace(text, key, value):
+    assert text.count(key) == 1, key
+    return text.replace(key, value)
+
+
+def generate(name, reserve=0, guard=0, split=True, gain=None, probe=0, horizon=0,
+             queue_ms=0, drain=False):
+    out = ROOT / 'experiments' / ('r4_' + name)
+    out.mkdir(exist_ok=True)
+    files = {}
+    if split:
+        hh = (BASE / 'loss_recovery.hh').read_text()
+        hh = replace(hh, '#include <map>', '#include <map>\n#include <deque>')
+        files['loss_recovery.hh'] = replace(hh, '  std::map<uint16_t, double>', '''  // First transmissions only, ordered by send sequence within each path.
+  std::map<uint16_t, std::deque<uint64_t>> path_order_{};
+  std::map<uint16_t, double>''')
+        cc = (BASE / 'loss_recovery.cc').read_text()
+        cc = replace(cc, '  packets_[ info.sequence_number ] = move( packet );', '''  packets_[ info.sequence_number ] = move( packet );
+  path_order_[ info.path_id ].push_back( info.sequence_number );''')
+        cc = replace(cc, '  return acknowledged;', '''  // Only a direct, unambiguous echo advances a path's delivery frontier.
+  // ACKs on the faster path say nothing about holes on the slower one.
+  for ( auto & item : path_order_ ) {
+    auto & order = item.second;
+    while ( not order.empty() ) {
+      const auto it = packets_.find( order.front() );
+      if ( it != packets_.end() and not it->second.info.retransmission ) {
+        break;
+      }
+      order.pop_front();
+    }
+  }
+  return acknowledged;''')
+        files['loss_recovery.cc'] = replace(cc, '      const uint64_t sent = triggering->second.info.send_timestamp;', '''      auto & order = path_order_[ triggering->second.info.path_id ];
+      while ( not order.empty() and order.front() < accepted_sequence ) {
+        const auto it = packets_.find( order.front() );
+        order.pop_front();
+        if ( it != packets_.end() and not it->second.info.retransmission
+             and not it->second.sack_retry_used ) {
+          it->second.sack_retry = true;
+          it->second.early_retry_after_ms = now + GUARD;
+        }
+      }
+      const uint64_t sent = triggering->second.info.send_timestamp;'''.replace('GUARD', str(guard)))
+    if reserve:
+        files['scheduler.cc'] = replace((BASE / 'scheduler.cc').read_text(), '    if ( reuse_slot ) {', '''    // Leave a bounded fast-path credit for repairs while both paths run.
+    if ( not packet.retransmission and path.path_id == 0 and paths.size() == 2
+         and paths[1].available and path.congestion_window >= 64
+         and free_slots <= CREDIT ) {
+      continue;
+    }
+    if ( reuse_slot ) {'''.replace('CREDIT', str(reserve)))
+    if gain:
+        files['controller.cc'] = replace((BASE / 'controller.cc').read_text(), 'startup_ ? STARTUP_GAIN : STEADY_GAIN', 'startup_ ? STARTUP_GAIN : ( path_id_ == 0 ? ' + str(gain) + ' : STEADY_GAIN )')
+    if probe:
+        cc = files.get('controller.cc', (BASE / 'controller.cc').read_text())
+        cc = replace(cc, '    update_rtt( ack.timestamp_ack_received - ack.send_timestamp_acked );', '''    update_rtt( ack.timestamp_ack_received - ack.send_timestamp_acked );
+    // Clock growth with direct ACKs, not a whole BDP step in one burst.
+    // Re-open probing whenever the queue drains after a rate transition.
+    if ( have_min_rtt_ and srtt_ < min_rtt_ms_ + 5.0 ) {
+      const double step = srtt_ < min_rtt_ms_ + 2.0 ? PROBE_STEP : 0.125;
+      cwnd_ = min( 4096.0, cwnd_ + step );
+    }'''.replace('PROBE_STEP', str(probe)))
+        files['controller.cc'] = replace(cc, '  cwnd_ = max( 16.0, min( 4096.0, target ) );', '''  const double ceiling = queued_ms < 5.0 ? 1.5 * target : target;
+  cwnd_ = max( 16.0, min( 4096.0, max( target, min( cwnd_, ceiling ) ) ) );''')
+    if queue_ms:
+        cc = files['controller.cc']
+        files['controller.cc'] = replace(cc, '    * gain;', '''    // Cap extra in-flight data by a queue-time budget, not a fixed BDP fraction.
+    * min( gain, 1.0 + BUDGET / static_cast<double>( min_rtt_ms_ ) );'''.replace('BUDGET', str(float(queue_ms))))
+    if drain:
+        cc = files['controller.cc']
+        files['controller.cc'] = replace(cc, '  const double ceiling =', '''  // A sharp rate drop plus a standing queue invalidates the recent peak.
+  // Retain some probing room to avoid locking onto one short ACK drought.
+  if ( queued_ms > 25.0 and sample_pps < 0.65 * delivery_rate_pps_ ) {
+    rate_samples_.clear();
+    rate_samples_.emplace_back( now_ms, sample_pps );
+    cwnd_ = max( 16.0, 1.2 * sample_pps * min_rtt_ms_ / 1000.0 );
+    last_control_ms_ = now_ms;
+    return;
+  }
+  const double ceiling =''')
+    if horizon:
+        files['reorder.hh'] = replace((ROOT / 'baseline/v07/reorder.hh').read_text(), '  uint64_t next_expected_;', '''  uint64_t next_expected_;
+  uint64_t progress_[2] = {};''')
+        cc = replace((BASE / 'reorder.cc').read_text(), '#include "reorder.hh"', '#include "reorder.hh"\n#include <algorithm>')
+        files['reorder.cc'] = replace(cc, '    if ( buffered_.size() < limit ) {', '''    // Both paths must have advanced beyond the head's send time. A stalled
+    // path freezes the watermark, leaving the buffer limit as a fallback.
+    if ( message.header.path_id < 2 ) {
+      auto & latest = progress_[message.header.path_id];
+      latest = max( latest, message.header.send_timestamp );
+    }
+    const uint64_t watermark = min( progress_[0], progress_[1] );
+    const uint64_t head = buffered_.begin()->second.header.send_timestamp;
+    const bool late = watermark > head and watermark - head >= HORIZON;
+    if ( not late and buffered_.size() < limit ) {'''.replace('HORIZON', str(horizon)))
+    assert not set(p.name for p in out.glob('*.[ch][ch]')) - files.keys()
+    for fn, text in files.items():
+        (out / fn).write_bytes(text.encode())
+
+
+if __name__ == '__main__':
+    generate('split')
+    generate('credit', reserve=8, split=False, gain=1.17)
+    generate('split8', reserve=8, gain=1.17)
+    generate('split16', reserve=16, gain=1.24, guard=2)
+    generate('probe', split=False, probe=0.5)
+    generate('spurt', reserve=8, gain=1.17, probe=0.5)
+    generate('water120', reserve=8, gain=1.17, probe=0.5, horizon=120)
+    generate('water90', reserve=8, gain=1.17, probe=0.5, horizon=90)
+    generate('q8', split=False, probe=0.5, queue_ms=8)
+    generate('q8slot', split=False, probe=0.5, queue_ms=8, reserve=2)
+    generate('drain', split=False, probe=0.5, drain=True)
+    generate('q8drain', split=False, probe=0.5, queue_ms=8, drain=True)
