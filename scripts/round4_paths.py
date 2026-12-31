@@ -104,7 +104,56 @@ def generate(name, reserve=0, guard=0, split=True, gain=None, probe=0, horizon=0
         (out / fn).write_bytes(text.encode())
 
 
+def opportunistic(name, slack):
+    out = ROOT / 'experiments' / ('r4_' + name)
+    out.mkdir(exist_ok=True)
+    (out / 'controller.cc').write_bytes((ROOT / 'experiments/r4_drain/controller.cc').read_bytes())
+    cc = replace((BASE / 'scheduler.cc').read_text(), '#include "scheduler.hh"',
+                 '#include "scheduler.hh"\n#include "timestamp.hh"')
+    cc = replace(cc, '  return selected;', '''  // It can be faster to wait one ACK for a fast slot than to immediately
+  // reuse the slow slot. Do not reserve idle capacity or stall on silence.
+  if ( packet.retransmission and paths.size() == 2 and selected == 1
+       and packet.path_id == 1 and paths[0].available and paths[0].rtt_ms > 0
+       and paths[1].rtt_ms > paths[0].rtt_ms + 30 ) {
+    const uint64_t now = timestamp_ms();
+    if ( now >= paths[0].last_ack_timestamp and now - paths[0].last_ack_timestamp <= 3
+         and now >= packet.send_timestamp
+         and now - packet.send_timestamp < paths[1].rtt_ms + SLACK ) {
+      return NO_PATH;
+    }
+  }
+  return selected;'''.replace('SLACK', str(slack)))
+    (out / 'scheduler.cc').write_bytes(cc.encode())
+
+
+def restart():
+    src = ROOT / 'experiments/r4_rxclock'
+    out = ROOT / 'experiments/r4_restart'
+    out.mkdir(exist_ok=True)
+    hh = replace((src / 'controller.hh').read_text(), '  double previous_queue_',
+                 '  uint64_t last_direct_ = 0;\n  double previous_queue_')
+    cc = replace((src / 'controller.cc').read_text(), '  if ( ack.recv_timestamp_valid ) {',
+                 '  last_direct_ = ack.timestamp_ack_received;\n  if ( ack.recv_timestamp_valid ) {')
+    cc = replace(cc, '  const double budget = congested ? 2.0 : 8.0;', '''  if ( congested and instant < 0.7 * rate_ ) {
+    rate_ = instant;
+    window_ = max( 16.0, min( window_, 1.2 * rate_ * base_ ) );
+  }
+  const double budget = congested ? 2.0 : 5.0;''')
+    cc = replace(cc, 'void Controller::timeout_expired( uint64_t )\n{', '''void Controller::timeout_expired( const uint64_t now )
+{
+  // On prolonged silence discard the path model, but do not penalize an
+  // isolated loss while other direct acknowledgments are still flowing.
+  if ( last_direct_ and now > last_direct_ and now - last_direct_ > 0.5 * base_ ) {
+    start_rx_ = NO_TIMESTAMP;
+    rate_ = 0;
+    window_ = target_ = min( 64.0, window_ );
+  }''')
+    (out / 'controller.cc').write_bytes(cc.encode())
+    (out / 'controller.hh').write_bytes(hh.encode())
+
+
 if __name__ == '__main__':
+    restart()
     generate('split')
     generate('credit', reserve=8, split=False, gain=1.17)
     generate('split8', reserve=8, gain=1.17)
@@ -117,3 +166,5 @@ if __name__ == '__main__':
     generate('q8slot', split=False, probe=0.5, queue_ms=8, reserve=2)
     generate('drain', split=False, probe=0.5, drain=True)
     generate('q8drain', split=False, probe=0.5, queue_ms=8, drain=True)
+    opportunistic('wait32', 32)
+    opportunistic('wait55', 55)

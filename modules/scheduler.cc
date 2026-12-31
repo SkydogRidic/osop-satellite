@@ -1,4 +1,5 @@
 #include "scheduler.hh"
+#include "timestamp.hh"
 
 uint16_t Scheduler::choose_path( const PacketInfo & packet,
                                  const std::vector<PathState> & paths ) const
@@ -35,5 +36,17 @@ uint16_t Scheduler::choose_path( const PacketInfo & packet,
     }
   }
 
+  // It can be faster to wait one ACK for a fast slot than to immediately
+  // reuse the slow slot. Do not reserve idle capacity or stall on silence.
+  if ( packet.retransmission and paths.size() == 2 and selected == 1
+       and packet.path_id == 1 and paths[0].available and paths[0].rtt_ms > 0
+       and paths[1].rtt_ms > paths[0].rtt_ms + 30 ) {
+    const uint64_t now = timestamp_ms();
+    if ( now >= paths[0].last_ack_timestamp and now - paths[0].last_ack_timestamp <= 3
+         and now >= packet.send_timestamp
+         and now - packet.send_timestamp < paths[1].rtt_ms + 55 ) {
+      return NO_PATH;
+    }
+  }
   return selected;
 }
