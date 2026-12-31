@@ -1,0 +1,94 @@
+{
+  "scenario": "satellite",
+  "final_score": 89.664,
+  "components": {
+    "goodput": 88.4534,
+    "scheduling": 100.0,
+    "loss_recovery": 97.1578,
+    "reorder_and_delay": 73.0449
+  },
+  "rounds": [
+    {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 88.4534,
+        "scheduling": 100.0,
+        "loss_recovery": 97.1578,
+        "reorder_and_delay": 73.0449
+      },
+      "raw_score": 89.664,
+      "max_score": 100,
+      "final_score": 89.664,
+      "seed": 202601,
+      "attempt": 0,
+      "metrics": {
+        "first_sent": 204507,
+        "delivered": 201996,
+        "first_lost": 8022,
+        "recovered_1s": 7794,
+        "retransmissions": 12115,
+        "duplicate_arrivals": 1841,
+        "reorder_p95_ms": 313.378397,
+        "goodput_mbps": 37.8136512,
+        "queueing_delay_p95_ms": 18.585629,
+        "duplicate_delivery_count": 0,
+        "out_of_order_count": 0,
+        "timeout_events": 579,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.256544,
+        "a_45_48_mbps": 18.263232000000002
+      },
+      "diagnosis": {
+        "first_retry_median_ms": [
+          84.911,
+          216.843
+        ],
+        "totals": {
+          "delivered_repair": 6992,
+          "late": 228,
+          "lostA": 1331,
+          "lostB": 6691,
+          "no_retry": 4,
+          "over100": 187813,
+          "over150": 117146,
+          "over200": 60720,
+          "over70": 193909,
+          "over80": 192377,
+          "retried_nonloss": 2174,
+          "retry_lost": 1140
+        },
+        "sample_clock_regressions_ms": []
+      }
+    }
+  ],
+  "max_score": 100,
+  "mode": "public-retained",
+  "files": {
+    "controller.cc": "405a4352e7049112170b204f21058e9e1c48c0454967ae1b3d0f9430977c43be",
+    "controller.hh": "cc33b7e9b449e656acd28313d59bdaa7cef1df70d852522ad88a8957d350d947",
+    "loss_recovery.cc": "adf94e954ce6064604bd4e086a211b191a3afc495ef0ec0c17be8564049b0ba1",
+    "loss_recovery.hh": "26113db821175b94f42c54b040fc8235aba4eb8c1b18e76a2957b9fbf1c0279f",
+    "reorder.cc": "dbb8f0153c39cee836286d27ebd7b90f7afaa3bbb458a445f9ee95e099d5a4f9",
+    "reorder.hh": "77f9b71e01523d67ec69e3a6a34dbf77a6247cc1639ec804f21ba24f98141228",
+    "scheduler.cc": "86d051e831209f16e9e22150af85b1196760508e9c0b53abfae114bcd0801ef7",
+    "scheduler.hh": "0c9a252bddb7ebb76863a9c6df623d4fe7e945e5d9294e50ce1ff1cc2a92486c"
+  },
+  "started": "2026-12-31T22:46:56+08:00",
+  "retries": [],
+  "archive_sha256": "fec513e377deacea0a24a678840b80aca7369edc8adba4e3b6b46d91b3c03321",
+  "source": "v20",
+  "sources_lf_sha256": {
+    "controller.cc": "dde7dde41eb55cb00f0cd5ef43563efd52fd67dd7ea3f324a1958860fc9de5cd",
+    "controller.hh": "41b6fa74b7f62f5a4f690c176a6837ab51867cea6165fcb155960a960d029c11",
+    "loss_recovery.cc": "98fad4c2b7bff08df7a0549db42a2d3798a2874debcf7a9fc1f5d66cd1dd7339",
+    "loss_recovery.hh": "5a064df112b79ca5f8e80ca3a12ff09dc4b6b89804fc0a6ec0f4f0247b1fc7b3",
+    "reorder.cc": "dbb8f0153c39cee836286d27ebd7b90f7afaa3bbb458a445f9ee95e099d5a4f9",
+    "reorder.hh": "77f9b71e01523d67ec69e3a6a34dbf77a6247cc1639ec804f21ba24f98141228",
+    "scheduler.cc": "86d051e831209f16e9e22150af85b1196760508e9c0b53abfae114bcd0801ef7",
+    "scheduler.hh": "0c9a252bddb7ebb76863a9c6df623d4fe7e945e5d9294e50ce1ff1cc2a92486c"
+  }
+}
