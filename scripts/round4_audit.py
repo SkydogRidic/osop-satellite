@@ -3,9 +3,32 @@ import hashlib
 import json
 from pathlib import Path
 import statistics
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'osop-lab'))
+from lab.scoring import evaluate
+
+
+def rescore():
+    reports = sorted((ROOT / 'log/round4').glob('r4_*.json'))
+    rounds = 0
+    triples = 0
+    for path in reports:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        rows = data['rounds']
+        assert [r['seed'] for r in rows] in ([202601], [202601, 202602, 202603]), path
+        for r in rows:
+            result = evaluate('satellite', r['metrics'])
+            assert result['valid'] and r['valid'], (path, result)
+            for key in ('components', 'raw_score', 'final_score', 'max_score'):
+                assert result[key] == r[key], (path, key, r['seed'])
+        median = sorted(rows, key=lambda r: r['final_score'])[len(rows) // 2]
+        assert all(data[key] == median[key] for key in ('final_score', 'components')), path
+        rounds += len(rows)
+        triples += len(rows) == 3
+    print(len(reports), 'reports,', triples, 'triples,', rounds, 'rounds rescored OK')
 
 
 def check(version):
@@ -35,6 +58,7 @@ def check(version):
 
 
 if __name__ == '__main__':
+    rescore()
     releases = sorted((ROOT / 'submission').glob('satellite_v2[1-9]'))
     for release in releases:
         check(release.name.split('_')[-1])

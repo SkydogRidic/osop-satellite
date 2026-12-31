@@ -126,6 +126,69 @@ def opportunistic(name, slack):
     (out / 'scheduler.cc').write_bytes(cc.encode())
 
 
+def probation(name, slots, block_reuse):
+    src = ROOT / 'experiments/r4_wait55'
+    out = ROOT / 'experiments' / ('r4_' + name)
+    out.mkdir(exist_ok=True)
+    cc = replace((src / 'scheduler.cc').read_text(), '    uint64_t free_slots =', '''    // A path can reopen on a timer without evidence of actual service.
+    // If its peer is still active, permit only a probe-sized flight until
+    // this path starts acknowledging packets again.
+    if ( paths.size() == 2 and path.path_id < 2 and path.rtt_ms > 0
+         and path.last_ack_timestamp and path.in_flight_packets >= SLOTSREUSE_CONDITION ) {
+      const auto & peer = paths[1 - path.path_id];
+      const uint64_t now = timestamp_ms();
+      if ( peer.available and now >= peer.last_ack_timestamp
+           and now - peer.last_ack_timestamp <= 10
+           and now > path.last_ack_timestamp + path.rtt_ms ) {
+        continue;
+      }
+    }
+
+    uint64_t free_slots ='''.replace('SLOTS', str(slots)).replace('REUSE_CONDITION',
+                     '' if block_reuse else ' and not reuse_slot'))
+    (out / 'controller.cc').write_bytes((src / 'controller.cc').read_bytes())
+    (out / 'scheduler.cc').write_bytes(cc.encode())
+
+
+def playout(name, horizon, parent='r4_wait55'):
+    src = ROOT / 'experiments' / parent
+    out = ROOT / 'experiments' / ('r4_' + name)
+    out.mkdir(exist_ok=True)
+    hh = replace((ROOT / 'baseline/v07/reorder.hh').read_text(), '#include <map>',
+                 '#include <map>\n#include <chrono>\n#include <deque>\n#include <utility>')
+    hh = replace(hh, '  uint64_t next_expected_;', '''  using Clock = std::chrono::steady_clock;
+  std::deque<std::pair<uint64_t, Clock::time_point>> arrivals_{};
+  Clock::time_point recent_[2]{};
+  Clock::time_point last_skip_{};
+  uint64_t next_expected_;''')
+    cc = replace((BASE / 'reorder.cc').read_text(), '    if ( buffered_.size() < limit ) {', '''    // Only age packets actually waiting here. The sender timestamp changes on
+    // retries, and the two paths can have very different propagation times.
+    using std::chrono::milliseconds;
+    const auto now = Clock::now();
+    if ( message.header.path_id < 2 ) {
+      recent_[message.header.path_id] = now;
+    }
+    while ( not arrivals_.empty() and arrivals_.front().first < next_expected_ ) {
+      arrivals_.pop_front();
+    }
+    arrivals_.emplace_back( sequence, now );
+    // Keep full recovery space during outages/burst losses. Only release an
+    // isolated hole when both links are active and the oldest packet is late.
+    const bool isolated = buffered_.begin()->first == next_expected_ + 1;
+    const bool late = isolated and buffered_.size() >= 128
+      and now - recent_[0] <= milliseconds( 20 )
+      and now - recent_[1] <= milliseconds( 20 )
+      and now - last_skip_ >= milliseconds( 12 )
+      and now - arrivals_.front().second >= milliseconds( HORIZON );
+    if ( not late and buffered_.size() < limit ) {'''.replace('HORIZON', str(horizon)))
+    cc = replace(cc, '    next_expected_ = buffered_.begin()->first;',
+                 '    last_skip_ = now;\n    next_expected_ = buffered_.begin()->first;')
+    (out / 'reorder.hh').write_bytes(hh.encode())
+    (out / 'reorder.cc').write_bytes(cc.encode())
+    for fn in ('controller.cc', 'scheduler.cc'):
+        (out / fn).write_bytes((src / fn).read_bytes())
+
+
 def restart():
     src = ROOT / 'experiments/r4_rxclock'
     out = ROOT / 'experiments/r4_restart'
@@ -168,3 +231,8 @@ if __name__ == '__main__':
     generate('q8drain', split=False, probe=0.5, queue_ms=8, drain=True)
     opportunistic('wait32', 32)
     opportunistic('wait55', 55)
+    probation('probeflight', 4, True)
+    probation('warmflight', 24, False)
+    playout('play185', 185)
+    playout('play220', 220)
+    playout('combo220', 220, 'r4_probeflight')

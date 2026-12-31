@@ -14,6 +14,20 @@ uint16_t Scheduler::choose_path( const PacketInfo & packet,
       continue;
     }
 
+    // A path can reopen on a timer without evidence of actual service.
+    // If its peer is still active, permit only a probe-sized flight until
+    // this path starts acknowledging packets again.
+    if ( paths.size() == 2 and path.path_id < 2 and path.rtt_ms > 0
+         and path.last_ack_timestamp and path.in_flight_packets >= 4 ) {
+      const auto & peer = paths[1 - path.path_id];
+      const uint64_t now = timestamp_ms();
+      if ( peer.available and now >= peer.last_ack_timestamp
+           and now - peer.last_ack_timestamp <= 10
+           and now > path.last_ack_timestamp + path.rtt_ms ) {
+        continue;
+      }
+    }
+
     uint64_t free_slots =
       path.congestion_window > path.in_flight_packets
       ? path.congestion_window - path.in_flight_packets : 0;

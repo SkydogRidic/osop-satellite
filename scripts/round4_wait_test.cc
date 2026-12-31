@@ -1,4 +1,4 @@
-// Link with the v2.3 scheduler, not the reserve-credit variant.
+// Link with the v2.4 scheduler, not the reserve-credit variant.
 #include <cassert>
 #include "scheduler.hh"
 #include "timestamp.hh"
@@ -34,4 +34,20 @@ int main()
   assert( scheduler.choose_path( p, paths ) == 1 );
   paths[1].available = false;
   assert( scheduler.choose_path( p, paths ) == NO_PATH );
+
+  // The peer's active ACK clock is required for the silence guard.
+  paths[0].available = paths[1].available = true;
+  paths[1].last_ack_timestamp = 819;
+  paths[1].congestion_window = 600;
+  paths[1].in_flight_packets = 4;
+  p.retransmission = false;
+  assert( scheduler.choose_path( p, paths ) == NO_PATH );
+  paths[1].in_flight_packets = 3;
+  assert( scheduler.choose_path( p, paths ) == 1 );
+  paths[1].in_flight_packets = 4;
+  paths[0].last_ack_timestamp = 989;
+  assert( scheduler.choose_path( p, paths ) == 1 );
+  paths[0].last_ack_timestamp = 1000;
+  paths[1].last_ack_timestamp = 820;
+  assert( scheduler.choose_path( p, paths ) == 1 );
 }

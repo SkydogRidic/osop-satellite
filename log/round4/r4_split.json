@@ -26,7 +26,13 @@
         "queueing_delay_p95_ms": 20.626891,
         "duplicate_delivery_count": 0,
         "out_of_order_count": 0,
-        "timeout_events": 129
+        "timeout_events": 129,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.249056,
+        "a_45_48_mbps": 17.731584
       },
       "seed": 202601
     }

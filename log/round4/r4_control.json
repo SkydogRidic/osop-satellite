@@ -26,7 +26,13 @@
         "queueing_delay_p95_ms": 18.649838,
         "duplicate_delivery_count": 0,
         "out_of_order_count": 0,
-        "timeout_events": 588
+        "timeout_events": 588,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.256544,
+        "a_45_48_mbps": 17.5968
       },
       "seed": 202601
     },
@@ -54,7 +60,13 @@
         "queueing_delay_p95_ms": 18.527688,
         "duplicate_delivery_count": 0,
         "out_of_order_count": 0,
-        "timeout_events": 597
+        "timeout_events": 597,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.2528,
+        "a_45_48_mbps": 18.165888
       },
       "seed": 202602
     },
@@ -82,7 +94,13 @@
         "queueing_delay_p95_ms": 18.649127,
         "duplicate_delivery_count": 0,
         "out_of_order_count": 0,
-        "timeout_events": 595
+        "timeout_events": 595,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.02816000000001,
+        "a_45_48_mbps": 18.274464000000002
       },
       "seed": 202603
     }

@@ -14,10 +14,13 @@ def extract(path):
     assert statistics.median(r['final_score'] for r in rows) == data['final_score']
     keys = ('first_sent', 'delivered', 'first_lost', 'recovered_1s', 'retransmissions',
             'duplicate_arrivals', 'reorder_p95_ms', 'goodput_mbps', 'queueing_delay_p95_ms',
-            'duplicate_delivery_count', 'out_of_order_count', 'timeout_events')
+            'duplicate_delivery_count', 'out_of_order_count', 'timeout_events',
+            'compile_ok', 'run_ok', 'duration_s', 'capacity_mbps',
+            'b_40_43_mbps', 'a_45_48_mbps')
     for r in rows:
         r.pop('round_log', None)
-        r['metrics'] = {k: r['metrics'][k] for k in keys}
+        r['metrics'] = {k: r['metrics'][k] for k in (*keys, 'invalid_delivery_count',
+                        'b_during_a_outage_mbps', 'a_during_b_outage_mbps') if k in r['metrics']}
         assert not r['metrics']['duplicate_delivery_count'] and not r['metrics']['out_of_order_count']
     return data
 
