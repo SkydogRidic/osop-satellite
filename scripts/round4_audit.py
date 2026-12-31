@@ -1,5 +1,6 @@
 """Check that each fourth-round ZIP, candidate and measured median agree."""
 import hashlib
+from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
 import statistics
@@ -53,7 +54,17 @@ def check(version):
             # Git normalizes checked-out C++ sources, not the archived bytes.
             text = raw.decode('utf-8').replace('\r\n', '\n')
             assert text == (folder / fn).read_text(encoding='utf-8') == path.read_text(encoding='utf-8')
-    print(version, name, report['final_score'], 'OK')
+    batches = [report]
+    for suffix in ('repeat', 'zip'):
+        path = ROOT / 'log/round4' / (name + '_' + suffix + '.json')
+        if path.is_file():
+            batches.append(json.loads(path.read_text(encoding='utf-8')))
+    assert all(len(b['rounds']) == 3 for b in batches)
+    medians = [b['final_score'] for b in batches]
+    peak = max(r['final_score'] for b in batches for r in b['rounds'])
+    mean = statistics.mean(Decimal(str(m)) for m in medians)
+    print(version, name, 'medians', medians, 'mean',
+          mean.quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP), 'peak', peak, 'OK')
     return folder
 
 

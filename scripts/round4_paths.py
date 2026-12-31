@@ -250,6 +250,60 @@ def repair_guard(name, factor, horizon=220, fast_only=False, bound=False):
     (out / 'controller.hh').write_bytes(hh.encode())
 
 
+def indexed(name, parent):
+    src = ROOT / 'experiments' / parent
+    out = ROOT / 'experiments' / ('r4_' + name)
+    out.mkdir(exist_ok=True)
+    for p in src.glob('*.[ch][ch]'):
+        (out / p.name).write_bytes(p.read_bytes())
+    hh = replace((BASE / 'loss_recovery.hh').read_text(), '#include <map>',
+                 '#include <map>\n#include <set>\n#include <utility>')
+    hh = replace(hh, '  std::map<uint16_t, double> path_rtt_ms_{};', '''  std::map<uint16_t, double> path_rtt_ms_{};
+  // Exactly one timer for each outstanding sequence, including early SACKs.
+  std::set<std::pair<uint64_t, uint64_t>> timers_{};''')
+    cc = replace((BASE / 'loss_recovery.cc').read_text(), 'constexpr uint64_t RTO_DEFER_MS = 12;', '''constexpr uint64_t RTO_DEFER_MS = 12;
+
+pair<uint64_t, uint64_t> timer_key( const InFlightPacket & packet )
+{
+  const auto due = packet.sack_retry
+    ? min( packet.deadline_ms, packet.early_retry_after_ms ) : packet.deadline_ms;
+  return { due, packet.info.sequence_number };
+}''')
+    cc = replace(cc, '  packets_[ info.sequence_number ] = move( packet );', '''  const auto old = packets_.find( info.sequence_number );
+  if ( old != packets_.end() ) {
+    timers_.erase( timer_key( old->second ) );
+  }
+  timers_.insert( timer_key( packet ) );
+  packets_[ info.sequence_number ] = move( packet );''')
+    assert cc.count('      acknowledged.push_back( it->second );') == 3
+    cc = cc.replace('      acknowledged.push_back( it->second );', '''      timers_.erase( timer_key( it->second ) );
+      acknowledged.push_back( it->second );''')
+    cc = replace(cc, '''      if ( gap->second.sack_evidence >= SACK_EVIDENCE_THRESHOLD ) {
+        gap->second.sack_retry = true;''', '''      if ( not gap->second.sack_retry and gap->second.sack_evidence >= SACK_EVIDENCE_THRESHOLD ) {
+        timers_.erase( timer_key( gap->second ) );
+        gap->second.sack_retry = true;
+        timers_.insert( timer_key( gap->second ) );''')
+    cc = replace(cc, '  vector<InFlightPacket> result;', '''  vector<InFlightPacket> result;
+  if ( timers_.empty() or timers_.begin()->first > now_ms ) {
+    return result;
+  }
+  // On actual expiry retain the original sequence order and path quotas.''')
+    cc = replace(cc, '        entry.second.deadline_ms = now_ms + RTO_DEFER_MS;', '''        timers_.erase( timer_key( entry.second ) );
+        entry.second.deadline_ms = now_ms + RTO_DEFER_MS;
+        timers_.insert( timer_key( entry.second ) );''')
+    cc = replace(cc, '        entry.second.sack_retry = false;', '''        timers_.erase( timer_key( entry.second ) );
+        entry.second.sack_retry = false;
+        timers_.insert( timer_key( entry.second ) );''')
+    cc = replace(cc, '  it->second.info = new_info;', '''  timers_.erase( timer_key( it->second ) );
+  it->second.info = new_info;''')
+    cc = replace(cc, '  return true;', '  timers_.insert( timer_key( it->second ) );\n  return true;')
+    cc = cc[:cc.index('  uint64_t result = default_value;')] + '''  return timers_.empty() ? default_value : min( default_value, timers_.begin()->first );
+}
+'''
+    (out / 'loss_recovery.cc').write_bytes(cc.encode())
+    (out / 'loss_recovery.hh').write_bytes(hh.encode())
+
+
 def restart():
     src = ROOT / 'experiments/r4_rxclock'
     out = ROOT / 'experiments/r4_restart'
@@ -309,3 +363,5 @@ if __name__ == '__main__':
     repair_guard('waveA', 180, fast_only=True)
     repair_guard('waveA205', 180, horizon=205, fast_only=True)
     repair_guard('waveBound', 180, bound=True)
+    indexed('index25', 'r4_combo220')
+    indexed('index26', 'r4_wave180')
