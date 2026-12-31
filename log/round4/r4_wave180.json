@@ -1,0 +1,48 @@
+{
+  "scenario": "satellite",
+  "mode": "official-retry-safe",
+  "rounds": [
+    {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 96.582,
+        "scheduling": 99.1192,
+        "loss_recovery": 96.2543,
+        "reorder_and_delay": 81.8028
+      },
+      "raw_score": 93.4396,
+      "max_score": 100,
+      "final_score": 93.4396,
+      "metrics": {
+        "first_sent": 222749,
+        "delivered": 220559,
+        "first_lost": 9077,
+        "recovered_1s": 8737,
+        "retransmissions": 11861,
+        "duplicate_arrivals": 1774,
+        "reorder_p95_ms": 231.053273,
+        "goodput_mbps": 41.28864480000001,
+        "queueing_delay_p95_ms": 19.623463,
+        "duplicate_delivery_count": 0,
+        "out_of_order_count": 0,
+        "timeout_events": 564,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.260288,
+        "a_45_48_mbps": 17.682912
+      },
+      "seed": 202601
+    }
+  ],
+  "final_score": 93.4396,
+  "components": {
+    "goodput": 96.582,
+    "scheduling": 99.1192,
+    "loss_recovery": 96.2543,
+    "reorder_and_delay": 81.8028
+  },
+  "max_score": 100
+}

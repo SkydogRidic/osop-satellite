@@ -38,6 +38,9 @@ private:
   bool have_rate_ = false;
   std::deque<std::pair<uint64_t, double>> rate_samples_{};
   bool startup_ = true;
+  uint64_t crossing_epoch_ = 0;
+  unsigned int crossings_ = 0;
+  uint64_t guard_until_ = 0;
 
   void update_rtt( uint64_t sample_ms );
   void increase_window( uint64_t newly_acked );

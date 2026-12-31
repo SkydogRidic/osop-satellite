@@ -198,6 +198,58 @@ def live_peer(name, freshness, horizon=220, slots=4):
     path.write_bytes(cc.encode())
 
 
+def paced_release(name, horizon, cooldown, split=False):
+    live_peer(name, 'peer.rtt_ms', horizon=horizon, slots=12)
+    out = ROOT / 'experiments' / ('r4_' + name)
+    cc = (out / 'reorder.cc').read_text()
+    cc = replace(cc, 'now - last_skip_ >= milliseconds( 12 )',
+                 'now - last_skip_ >= milliseconds( ' + str(cooldown) + ' )')
+    (out / 'reorder.cc').write_bytes(cc.encode())
+    if split:
+        for fn in ('loss_recovery.cc', 'loss_recovery.hh'):
+            (out / fn).write_bytes((ROOT / 'experiments/r4_split' / fn).read_bytes())
+
+
+def repair_guard(name, factor, horizon=220, fast_only=False, bound=False):
+    playout(name, horizon, 'r4_probeflight')
+    out = ROOT / 'experiments' / ('r4_' + name)
+    hh = replace((BASE / 'controller.hh').read_text(), '  bool startup_ = true;', '''  bool startup_ = true;
+  uint64_t crossing_epoch_ = 0;
+  unsigned int crossings_ = 0;
+  uint64_t guard_until_ = 0;''')
+    cc = replace((out / 'controller.cc').read_text(), '  ++sent_attempts_;', '''  ++sent_attempts_;
+  // A concentrated wave of migrated retries can temporarily occupy the
+  // surviving queue. Isolated reinjections do not trigger this guard.
+  if ( packet.retransmission and packet.crossed_paths and have_min_rtt_ ) {
+    if ( packet.send_timestamp >= crossing_epoch_ + min_rtt_ms_ ) {
+      crossing_epoch_ = packet.send_timestamp;
+      crossings_ = 0;
+    }
+    if ( ++crossings_ >= 12 ) {
+      guard_until_ = packet.send_timestamp + 4 * min_rtt_ms_;
+    }
+  }''')
+    cc = replace(cc, '  return static_cast<unsigned int>( max<uint64_t>( MIN_RTO_MS, rto_ms_ ) );', '''  uint64_t floor = MIN_RTO_MS;
+  if ( guard_until_ and timestamp_ms() < guard_until_ ) {
+    floor = min<uint64_t>( MAX_RTO_MS, min_rtt_ms_ * FACTOR / 100 );
+  }
+  return static_cast<unsigned int>( max<uint64_t>( floor, rto_ms_ ) );'''.replace('FACTOR', str(factor)))
+    if fast_only:
+        cc = replace(cc, 'if ( packet.retransmission and packet.crossed_paths',
+                     'if ( path_id_ == 0 and packet.retransmission and packet.crossed_paths')
+    if bound:
+        cc = replace(cc, '  const double ceiling = queued_ms < 5.0 ? 1.5 * target : target;', '''  // During reinjection, do not let a compressed ACK train inflate the
+  // previously working window by more than a small burst in a single epoch.
+  if ( now_ms < guard_until_ and target > cwnd_ ) {
+    cwnd_ = min( cwnd_ + 6.0, target );
+    last_control_ms_ = now_ms;
+    return;
+  }
+  const double ceiling = queued_ms < 5.0 ? 1.5 * target : target;''')
+    (out / 'controller.cc').write_bytes(cc.encode())
+    (out / 'controller.hh').write_bytes(hh.encode())
+
+
 def restart():
     src = ROOT / 'experiments/r4_rxclock'
     out = ROOT / 'experiments/r4_restart'
@@ -248,3 +300,12 @@ if __name__ == '__main__':
     live_peer('livehalf', 'peer.rtt_ms / 2')
     live_peer('liveone', 'peer.rtt_ms')
     live_peer('live12', 'peer.rtt_ms', slots=12)
+    paced_release('pace175', 175, 4)
+    paced_release('pace195', 195, 4)
+    paced_release('pace155', 155, 2)
+    paced_release('fast175', 175, 4, split=True)
+    repair_guard('wave180', 180)
+    repair_guard('wave155', 155)
+    repair_guard('waveA', 180, fast_only=True)
+    repair_guard('waveA205', 180, horizon=205, fast_only=True)
+    repair_guard('waveBound', 180, bound=True)

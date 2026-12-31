@@ -177,6 +177,17 @@ unsigned int Controller::window_size() const
 void Controller::datagram_was_sent( const PacketInfo & packet )
 {
   ++sent_attempts_;
+  // A concentrated wave of migrated retries can temporarily occupy the
+  // surviving queue. Isolated reinjections do not trigger this guard.
+  if ( packet.retransmission and packet.crossed_paths and have_min_rtt_ ) {
+    if ( packet.send_timestamp >= crossing_epoch_ + min_rtt_ms_ ) {
+      crossing_epoch_ = packet.send_timestamp;
+      crossings_ = 0;
+    }
+    if ( ++crossings_ >= 12 ) {
+      guard_until_ = packet.send_timestamp + 4 * min_rtt_ms_;
+    }
+  }
   if ( not have_path_id_ ) {
     have_path_id_ = true;
     path_id_ = packet.path_id;
@@ -260,7 +271,11 @@ void Controller::packet_lost( const uint64_t sequence_number )
 
 unsigned int Controller::timeout_ms() const
 {
-  return static_cast<unsigned int>( max<uint64_t>( MIN_RTO_MS, rto_ms_ ) );
+  uint64_t floor = MIN_RTO_MS;
+  if ( guard_until_ and timestamp_ms() < guard_until_ ) {
+    floor = min<uint64_t>( MAX_RTO_MS, min_rtt_ms_ * 180 / 100 );
+  }
+  return static_cast<unsigned int>( max<uint64_t>( floor, rto_ms_ ) );
 }
 
 

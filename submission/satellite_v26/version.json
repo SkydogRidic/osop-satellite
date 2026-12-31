@@ -1,0 +1,18 @@
+{
+  "version": "v26",
+  "candidate": "r4_wave180",
+  "base": "v25",
+  "created": "2026-12-31T15:23:49+08:00",
+  "scores": "93.8095,93.8873,92.7035",
+  "components": "{\"goodput\": 97.5397, \"scheduling\": 99.1504, \"loss_recovery\": 97.4721, \"reorder_and_delay\": 81.0757}",
+  "files": {
+    "controller.cc": "a005bb0e7485cd1119f3b1c0d9daa2dcd490146393bbebfe3462886fe74b3f1d",
+    "controller.hh": "3eeffbaa09e9c95104d370514f25991f5b59de180d28b368743e2b53a21a6d5d",
+    "loss_recovery.cc": "adf94e954ce6064604bd4e086a211b191a3afc495ef0ec0c17be8564049b0ba1",
+    "loss_recovery.hh": "26113db821175b94f42c54b040fc8235aba4eb8c1b18e76a2957b9fbf1c0279f",
+    "reorder.cc": "b6301aa927d71841914c4a9b3113603fdf363ca981555d16400434cd4a13d855",
+    "reorder.hh": "f7e69d760d0637447474f25423e9159eda97518f32aefc1eecaa7b5d34070d35",
+    "scheduler.cc": "9eeb5336324d97d8d435b80379bb31849a0bcb20fbd1fb5daa189d84cc6fcdeb"
+  },
+  "zip": "OSOP_卫星优化_v26.zip"
+}
