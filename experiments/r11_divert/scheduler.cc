@@ -1,0 +1,120 @@
+#include "scheduler.hh"
+#include "timestamp.hh"
+#include <algorithm>
+
+uint16_t Scheduler::choose_path( const PacketInfo & packet,
+                                 const std::vector<PathState> & paths ) const
+{
+  uint16_t selected = NO_PATH;
+  uint64_t most_free_slots = 0;
+  uint64_t selected_rtt = 0;
+  const auto now = timestamp_ms();
+  uint16_t avoid = NO_PATH;
+  if ( paths.size() == 2 ) {
+    for ( const auto & p : paths ) {
+      if ( p.path_id >= 2 or not p.rtt_ms ) {
+        continue;
+      }
+      auto & base = meter_[p.path_id].floor_rtt;
+      if ( not base or p.rtt_ms < base ) {
+        base = p.rtt_ms;
+      }
+    }
+    if ( packet.retransmission and packet.path_id < 2 and now >= packet.send_timestamp
+         and now - packet.send_timestamp < 650 ) {
+      const auto & owner = paths[packet.path_id];
+      const auto & peer = paths[1 - packet.path_id];
+      // Do not reuse a slot on a path whose queue just inflated. Prefer
+      // one real opening on the healthy peer, including B when A slows.
+      if ( peer.available and peer.rtt_ms and peer.last_ack_timestamp + 10 >= now
+           and owner.rtt_ms > meter_[packet.path_id].floor_rtt + 25
+           and peer.rtt_ms <= meter_[1 - packet.path_id].floor_rtt + 22 ) {
+        avoid = packet.path_id;
+      }
+    }
+  }
+
+  for ( const auto & path : paths ) {
+    // Only pace the restart. In normal service the path's own ACKs already
+    // provide a self-clock; two simultaneous clocks can cause undershoot.
+    if ( paths.size() == 2 and path.path_id < 2 ) {
+      auto & m = meter_[path.path_id];
+      if ( not m.started ) {
+        m.started = true;
+        m.last = now;
+      }
+      if ( path.rtt_ms and path.last_ack_timestamp
+           and now > path.last_ack_timestamp + path.rtt_ms ) {
+        m.rejoin_until = now + 3 * path.rtt_ms;
+      }
+      if ( now > m.last ) {
+        const double dt = now - m.last;
+        const double rate = path.rtt_ms
+          ? 1.01 * path.congestion_window / path.rtt_ms : 1.0;
+        if ( path.rtt_ms and now <= path.last_ack_timestamp + 10 and now >= m.rejoin_until ) {
+          m.peak = std::max( m.peak, std::min( rate, m.peak + 0.005 * std::min( dt, 2.0 ) ) );
+        }
+        m.credit = std::min( 10.0, m.credit + dt * m.peak );
+        m.last = now;
+      }
+      if ( now < m.rejoin_until and m.credit < 1.0 ) {
+        continue;
+      }
+    }
+    const bool reuse_slot = packet.retransmission and path.path_id == packet.path_id;
+    if ( path.path_id == avoid or not path.available
+         or ( not reuse_slot and path.in_flight_packets >= path.congestion_window ) ) {
+      continue;
+    }
+
+    // A path can reopen on a timer without evidence of actual service.
+    // If its peer is still active, permit only a probe-sized flight until
+    // this path starts acknowledging packets again.
+    if ( paths.size() == 2 and path.path_id < 2 and path.rtt_ms > 0
+         and path.last_ack_timestamp and ( path.in_flight_packets >= 2 or packet.retransmission ) ) {
+      const auto & peer = paths[1 - path.path_id];
+      if ( peer.available and now >= peer.last_ack_timestamp
+           and now - peer.last_ack_timestamp <= 10
+           and now > path.last_ack_timestamp + std::max<uint64_t>( 20, path.rtt_ms / 3 ) ) {
+        continue;
+      }
+    }
+
+    uint64_t free_slots =
+      path.congestion_window > path.in_flight_packets
+      ? path.congestion_window - path.in_flight_packets : 0;
+    if ( reuse_slot ) {
+      ++free_slots;
+    }
+    const uint64_t rtt = path.rtt_ms == 0 ? path.rto_ms : path.rtt_ms;
+
+    const bool better_for_retry =
+      packet.retransmission
+      and ( selected == NO_PATH or rtt < selected_rtt );
+    const bool better_for_new =
+      not packet.retransmission
+      and ( selected == NO_PATH or free_slots > most_free_slots
+            or ( free_slots == most_free_slots and rtt < selected_rtt ) );
+    if ( better_for_retry or better_for_new ) {
+      most_free_slots = free_slots;
+      selected_rtt = rtt;
+      selected = path.path_id;
+    }
+  }
+
+  // It can be faster to wait one ACK for a fast slot than to immediately
+  // reuse the slow slot. Do not reserve idle capacity or stall on silence.
+  if ( packet.retransmission and paths.size() == 2 and selected == 1
+       and packet.path_id == 1 and paths[0].available and paths[0].rtt_ms > 0
+       and paths[1].rtt_ms > paths[0].rtt_ms + 30 ) {
+    if ( now >= paths[0].last_ack_timestamp and now - paths[0].last_ack_timestamp <= 3
+         and now >= packet.send_timestamp
+         and now - packet.send_timestamp < paths[1].rtt_ms + 55 ) {
+      return NO_PATH;
+    }
+  }
+  if ( paths.size() == 2 and selected < 2 and now < meter_[selected].rejoin_until ) {
+    meter_[selected].credit -= 1.0;
+  }
+  return selected;
+}
