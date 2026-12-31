@@ -11,6 +11,7 @@ import sys
 
 from round4_report import extract
 from satellite_tail import analyse, ROOT
+from lab import SEEDS
 from lab.scoring import evaluate, summarize
 from lab.submission import ALLOWED
 
@@ -35,8 +36,19 @@ def sources(name):
 def check(report):
     assert sources(report['source']) == report['sources_lf_sha256']
     rows = report['rounds']
+    assert tuple(r['seed'] for r in rows) in (SEEDS[:1], SEEDS)
+    assert report['scenario'] == 'satellite' and report['max_score'] == 100
+    retries = [(seed, attempt) for seed, attempt, error in report['retries']
+               if '链路入口记录缺失' in error]
+    assert len(retries) == len(report['retries'])
+    assert retries == [(r['seed'], i) for r in rows for i in range(r['attempt'])]
     for r in rows:
         m = r['metrics']
+        if 'diagnosis' in r:
+            totals = r['diagnosis']['totals']
+            assert totals['lostA'] + totals['lostB'] == m['first_lost']
+            assert totals['late'] == m['first_lost'] - m['recovered_1s']
+            assert 0 <= totals['delivered_repair'] <= m['first_lost']
         assert m['duplicate_delivery_count'] == m['out_of_order_count'] == 0
         actual = evaluate('satellite', m)
         assert actual['valid'] and all(r[k] == v for k, v in actual.items()), r['seed']
@@ -69,6 +81,8 @@ def archive(run):
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Enable Python assertions')
     for path in sys.argv[1:]:
         archive(Path(path))
     for file in sorted(ARCHIVE.glob('r11_*.json')):
