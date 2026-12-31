@@ -70,9 +70,12 @@ def check(version):
 
 if __name__ == '__main__':
     rescore()
-    releases = sorted((ROOT / 'submission').glob('satellite_v2[1-9]'))
-    for release in releases:
-        check(release.name.split('_')[-1])
-    for p in releases[-1].glob('*.[ch][ch]'):
-        for d in ('modules', 'osop-lab/datagrump'):
-            assert p.read_text(encoding='utf-8') == (ROOT / d / p.name).read_text(encoding='utf-8')
+    releases = [check(f'v{number}') for number in range(21, 27)]
+    # v2.7 uses complete, byte-verified archives, not the round-four overlays.
+    if (ROOT / 'submission/satellite_v27').exists():
+        from round11_release import audit
+        audit()
+    else:
+        for p in releases[-1].glob('*.[ch][ch]'):
+            for d in ('modules', 'osop-lab/datagrump'):
+                assert p.read_text(encoding='utf-8') == (ROOT / d / p.name).read_text(encoding='utf-8')

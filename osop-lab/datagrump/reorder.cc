@@ -1,5 +1,7 @@
 #include "reorder.hh"
 
+#include <algorithm>
+
 using namespace std;
 
 // Zero keeps the reliable baseline. A positive limit permits delivery
@@ -53,29 +55,52 @@ ReorderResult ReorderBuffer::insert( const ContestMessage & message )
     return make_result( false, false );
   }
   ReorderResult result;
+  using std::chrono::milliseconds;
+  const auto now = Clock::now();
+  const auto path = message.header.path_id;
+  if ( path < 2 ) {
+    recent_[path] = now;
+    frontier_[path] = max( frontier_[path], sequence );
+  }
   if ( sequence > next_expected_ ) {
     buffered_.emplace( sequence, message );
     const size_t limit = SKIP_AFTER_BUFFERED ? SKIP_AFTER_BUFFERED : MAX_REORDER_DISTANCE + 1;
     // Only age packets actually waiting here. The sender timestamp changes on
     // retries, and the two paths can have very different propagation times.
-    using std::chrono::milliseconds;
-    const auto now = Clock::now();
-    if ( message.header.path_id < 2 ) {
-      recent_[message.header.path_id] = now;
-    }
     while ( not arrivals_.empty() and arrivals_.front().first < next_expected_ ) {
       arrivals_.pop_front();
     }
     arrivals_.emplace_back( sequence, now );
-    // Keep full recovery space during outages/burst losses. Only release an
-    // isolated hole when both links are active and the oldest packet is late.
+    // Both paths must have passed this gap. Give the new SACK window time
+    // to propagate over the fast feedback path before advancing it again.
+    const bool passed = min( frontier_[0], frontier_[1] ) > next_expected_
+      and now - min( recent_[0], recent_[1] ) <= milliseconds( 20 );
+    // Do not freeze the progress gate for the entire duration of a failure.
+    // Wait out the initial migration flight; protect runs of missing packets.
+    const bool solo = path < 2 and recent_[1 - path] != Clock::time_point{}
+      and now - recent_[1 - path] >= milliseconds( 450 )
+      and frontier_[path] > next_expected_ + 4
+      and buffered_.begin()->first <= next_expected_ + 2;
+    bool ready = false;
+    if ( passed or solo ) {
+      if ( passed_ == Clock::time_point{} ) {
+        passed_ = now;
+      }
+      ready = reports_ >= 3 and now - passed_ >= milliseconds( solo ? 8 : 4 );
+      if ( path == 0 or solo ) {
+        ++reports_;
+      }
+    } else {
+      passed_ = Clock::time_point{};
+      reports_ = 0;
+    }
     const bool isolated = buffered_.begin()->first == next_expected_ + 1;
     const bool late = isolated and buffered_.size() >= 128
       and now - recent_[0] <= milliseconds( 20 )
       and now - recent_[1] <= milliseconds( 20 )
       and now - last_skip_ >= milliseconds( 12 )
       and now - arrivals_.front().second >= milliseconds( 220 );
-    if ( not late and buffered_.size() < limit ) {
+    if ( not ready and not late and buffered_.size() < limit ) {
       return make_result( false, true );
     }
     last_skip_ = now;
@@ -84,6 +109,8 @@ ReorderResult ReorderBuffer::insert( const ContestMessage & message )
     result.delivered.push_back( message );
     ++next_expected_;
   }
+  passed_ = Clock::time_point{};
+  reports_ = 0;
   while ( true ) {
     const auto it = buffered_.find( next_expected_ );
     if ( it == buffered_.end() ) {

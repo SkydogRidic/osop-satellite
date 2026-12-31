@@ -28,6 +28,9 @@ private:
   std::deque<std::pair<uint64_t, Clock::time_point>> arrivals_{};
   Clock::time_point recent_[2]{};
   Clock::time_point last_skip_{};
+  uint64_t frontier_[2]{};
+  Clock::time_point passed_{};
+  unsigned int reports_ = 0;
   uint64_t next_expected_;
   std::map<uint64_t, ContestMessage> buffered_;
 

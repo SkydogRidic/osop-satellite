@@ -2,6 +2,7 @@
 #define LOSS_RECOVERY_HH
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -31,6 +32,13 @@ class LossRecovery
 private:
   std::map<uint64_t, InFlightPacket> packets_{};
   std::map<uint16_t, double> path_rtt_ms_{};
+  // A cross-path ACK stops retransmission immediately, but can precede
+  // the path's own congestion-control clock by a substantial fraction of RTT.
+  std::map<uint64_t, InFlightPacket> echo_wait_{};
+  std::deque<std::pair<uint64_t, uint64_t>> releases_{};
+  uint64_t confirmed_[2]{};
+  uint64_t last_tick_ = 0;
+  void sync_clock( uint64_t now );
 
   uint64_t early_retry_delay( uint16_t path_id, uint64_t rto_ms ) const;
 
@@ -54,8 +62,8 @@ public:
                            uint64_t rto_ms );
 
   const InFlightPacket * find( uint64_t sequence_number ) const;
-  std::size_t outstanding() const { return packets_.size(); }
-  bool empty() const { return packets_.empty(); }
+  std::size_t outstanding() const { return packets_.size() + echo_wait_.size(); }
+  bool empty() const { return outstanding() == 0; }
   uint64_t next_deadline( uint64_t default_value ) const;
 };
 

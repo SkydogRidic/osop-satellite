@@ -1,0 +1,33 @@
+{
+  "version": "v27",
+  "candidate": "r11_rescue",
+  "base": "v26",
+  "scores": "99.5473,99.4182,99.4192",
+  "components": "{\"goodput\": 100.0, \"scheduling\": 100.0, \"loss_recovery\": 98.1164, \"reorder_and_delay\": 99.5604}",
+  "files": {
+    "controller.cc": "52d6e9821393ba63694854debeb14cc56c0b4c190100381317814e87d2b4c96b",
+    "controller.hh": "da37bb06887338860c3f79bee1da225baad87495595035b6f114bfb52ebd1c46",
+    "loss_recovery.cc": "4bc2ae274609b284a04f717a7448b075348bb0c3ef17449206736188e05a6412",
+    "loss_recovery.hh": "79bbc39580aafff06bd41e9c7456c9a4b6c75b4fc989c964f94214df63347bfa",
+    "reorder.cc": "36c9aa6e0648b74933ab1f934cf6371cac3a75b1fe0cb630708fc08e605d0c34",
+    "reorder.hh": "6117e7f68bf6922701e50ad67f01cc669c52e5b78ef1f644590c0c78ecffa6e6",
+    "scheduler.cc": "81b7b1ef7718914db0254cd603924f53cd84c483b469282a9896ff941c708a1c",
+    "scheduler.hh": "2f0c533a3f2f3a4c1e1cb1de275f3900f12de5263e7b52b2f3ccfec28d10c1a9"
+  },
+  "zip": "OSOP_卫星优化_v27.zip",
+  "archive_sha256": "c2f7364eac9cbb4d60f1e007eac9e10fc7d865bc058a57b243a5cccd7fb41a1d",
+  "batch_medians": [
+    99.4192,
+    99.4531,
+    99.4335
+  ],
+  "mean_median": 99.4353,
+  "baseline_medians": [
+    93.396,
+    92.9662,
+    91.5832
+  ],
+  "min_score": 99.3745,
+  "max_score": 99.5531,
+  "created": "2027-01-01T00:15:49+08:00"
+}

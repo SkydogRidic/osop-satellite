@@ -9,6 +9,18 @@
 
 class Scheduler
 {
+  struct Meter {
+    double credit = 10.0;
+    double peak = 1.0;
+    uint64_t last = 0;
+    uint64_t first_echo = 0;
+    uint64_t reuse_epoch = 0;
+    unsigned int reused = 0;
+    uint64_t rejoin_until = 0;
+    bool started = false;
+  };
+  mutable Meter meter_[2]{};
+
 public:
   /* The default policy is deliberately safe for the three single-path
    * environments.  When several paths are available it chooses the path with

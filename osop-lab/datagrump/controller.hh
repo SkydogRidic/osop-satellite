@@ -41,7 +41,15 @@ private:
   uint64_t crossing_epoch_ = 0;
   unsigned int crossings_ = 0;
   uint64_t guard_until_ = 0;
+  unsigned int train_count_ = 0;
+  uint64_t train_sent_ = 0;
+  uint64_t train_received_ = 0;
+  uint64_t ramp_start_ = 0;
+  double ramp_base_ = 0.0;
+  double ramp_rate_ = 0.0;
+  double train_bdp_ = 0.0;
 
+  void observe_train( const AckInfo & ack );
   void update_rtt( uint64_t sample_ms );
   void increase_window( uint64_t newly_acked );
   void reduce_window();

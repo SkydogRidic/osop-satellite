@@ -1,4 +1,4 @@
-﻿#include <algorithm>
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -15,7 +15,7 @@ constexpr uint64_t MIN_RTO_MS = 50;
 constexpr uint64_t MAX_RTO_MS = 1000;
 constexpr uint64_t MAX_RTO_OUTAGE_MS = 300;
 constexpr double STARTUP_GAIN = 1.20;
-constexpr double STEADY_GAIN = 1.10;
+constexpr double QUEUE_BUDGET_MS = 9.0;
 }
 
 Controller::Controller( const bool debug )
@@ -103,6 +103,11 @@ void Controller::adjust_window( const uint64_t now_ms,
   const uint64_t interval = max<uint64_t>(
     20, min<uint64_t>( 250, static_cast<uint64_t>( srtt_ ) ) );
   if ( now_ms < rate_start_ms_ ) {
+    // Do not let a wall-clock step pin an old peak for seconds.
+    rate_samples_.clear();
+    crossing_epoch_ = now_ms;
+    guard_until_ = 0;
+    crossings_ = 0;
     rate_start_ms_ = now_ms;
     rate_acked_ = 0;
     return;
@@ -147,10 +152,11 @@ void Controller::adjust_window( const uint64_t now_ms,
   if ( queued_ms > 10.0 ) {
     startup_ = false;
   }
-  const double gain = startup_ ? STARTUP_GAIN : STEADY_GAIN;
-  const double target =
-    delivery_rate_pps_ * static_cast<double>( min_rtt_ms_ ) / 1000.0
-    * gain;
+  // Equal queue time on both paths keeps the additional arrival skew
+  // bounded. A multiplicative BDP gain buys more delay on a longer path.
+  const double horizon = startup_ ? STARTUP_GAIN * min_rtt_ms_
+                                  : min_rtt_ms_ + QUEUE_BUDGET_MS;
+  const double target = delivery_rate_pps_ * horizon / 1000.0;
   // A sharp rate drop plus a standing queue invalidates the recent peak.
   // Retain some probing room to avoid locking onto one short ACK drought.
   if ( queued_ms > 25.0 and sample_pps < 0.65 * delivery_rate_pps_ ) {
@@ -165,9 +171,43 @@ void Controller::adjust_window( const uint64_t now_ms,
   last_control_ms_ = now_ms;
 }
 
+// Estimate service from the receiver's dispersion of one compact original
+// flight. No clock synchronization is needed: both endpoints of the time
+// difference are on the receiver. Never count SACK credit or retransmits.
+void Controller::observe_train( const AckInfo & ack )
+{
+  if ( train_count_ >= 48 or not ack.recv_timestamp_valid or not have_min_rtt_ ) {
+    return;
+  }
+  if ( train_count_ == 0 ) {
+    train_sent_ = ack.send_timestamp_acked;
+    train_received_ = ack.recv_timestamp_acked;
+  }
+  if ( ++train_count_ != 48 or ack.send_timestamp_acked < train_sent_
+       or ack.send_timestamp_acked - train_sent_ > 5
+       or ack.recv_timestamp_acked < train_received_ + 8 ) {
+    return;
+  }
+  const double rate = ( train_count_ - 1.0 ) / ( ack.recv_timestamp_acked - train_received_ + 1 );
+  const double estimate = min( 10 * cwnd_, rate * min_rtt_ms_ );
+  if ( estimate > 2 * cwnd_ ) {
+    ramp_start_ = ack.timestamp_ack_received;
+    ramp_rate_ = rate;
+    ramp_base_ = cwnd_;
+    train_bdp_ = estimate;
+    cwnd_ = estimate;
+    startup_ = false;
+  }
+}
+
 unsigned int Controller::window_size() const
 {
-  const double bounded = max( 1.0, min( cwnd_, 65536.0 ) );
+  double bounded = max( 1.0, min( cwnd_, 65536.0 ) );
+  if ( ramp_rate_ > 0 ) {
+    const uint64_t now = timestamp_ms();
+    const uint64_t growth = now > ramp_start_ + 5 ? now - ramp_start_ - 5 : 0;
+    bounded = min( bounded, ramp_base_ + growth * ramp_rate_ );
+  }
   if ( debug_ ) {
     cerr << "Current congestion window is " << bounded << endl;
   }
@@ -215,10 +255,17 @@ void Controller::ack_received( const AckInfo & ack )
   if ( ack.rtt_sample_valid and not ack.acked_packet_was_retransmitted
        and ack.timestamp_ack_received >= ack.send_timestamp_acked ) {
     update_rtt( ack.timestamp_ack_received - ack.send_timestamp_acked );
+    observe_train( ack );
     // Clock growth with direct ACKs, not a whole BDP step in one burst.
     // Re-open probing whenever the queue drains after a rate transition.
-    if ( have_min_rtt_ and srtt_ < min_rtt_ms_ + 5.0 ) {
-      const double step = srtt_ < min_rtt_ms_ + 2.0 ? 0.5 : 0.125;
+    if ( ramp_rate_ == 0 and have_min_rtt_ and srtt_ < min_rtt_ms_ + 5.0 ) {
+      double step = srtt_ < min_rtt_ms_ + 2.0 ? 0.5 : 0.125;
+      // Close to the measured flight, a half-packet per echo can inject
+      // half a BDP before feedback. Probe at most one queue budget per RTT.
+      // Keep fast growth after a bandwidth drop leaves us far below it.
+      if ( train_bdp_ > 0 and cwnd_ >= 0.8 * train_bdp_ ) {
+        step = min( step, QUEUE_BUDGET_MS / min_rtt_ms_ );
+      }
       cwnd_ = min( 4096.0, cwnd_ + step );
     }
   }
@@ -229,6 +276,20 @@ void Controller::ack_received( const AckInfo & ack )
   }
   last_ack_timestamp_ = ack.timestamp_ack_received;
   acked_packets_ += ack.newly_acked;
+  if ( ramp_rate_ > 0 ) {
+    // Do not interpret the idle interval before the first echo as low
+    // capacity. Stop on a clock step or on strong contrary queue evidence.
+    rate_acked_ = 0;
+    rate_start_ms_ = last_ack_timestamp_;
+    if ( last_ack_timestamp_ >= ramp_start_ and last_ack_timestamp_ < ramp_start_ + min_rtt_ms_
+         and srtt_ < min_rtt_ms_ + 30 ) {
+      return;
+    }
+    if ( last_ack_timestamp_ < ramp_start_ or srtt_ >= min_rtt_ms_ + 30 ) {
+      cwnd_ = ramp_base_;
+    }
+    ramp_rate_ = 0;
+  }
   adjust_window( ack.timestamp_ack_received, ack.newly_acked );
 
   if ( debug_ ) {
@@ -277,5 +338,3 @@ unsigned int Controller::timeout_ms() const
   }
   return static_cast<unsigned int>( max<uint64_t>( floor, rto_ms_ ) );
 }
-
-
