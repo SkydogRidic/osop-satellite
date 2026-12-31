@@ -8,7 +8,7 @@
 using namespace std;
 
 namespace {
-constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 2;
+constexpr unsigned int SACK_EVIDENCE_THRESHOLD = 1;
 constexpr unsigned int RTO_BATCH_LIMIT = 28;
 constexpr uint64_t RTO_DEFER_MS = 12;
 }
@@ -209,4 +209,5 @@ uint64_t LossRecovery::next_deadline( const uint64_t default_value ) const
   }
   return result;
 }
+
 
