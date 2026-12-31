@@ -151,6 +151,15 @@ void Controller::adjust_window( const uint64_t now_ms,
   const double target =
     delivery_rate_pps_ * static_cast<double>( min_rtt_ms_ ) / 1000.0
     * gain;
+  // A sharp rate drop plus a standing queue invalidates the recent peak.
+  // Retain some probing room to avoid locking onto one short ACK drought.
+  if ( queued_ms > 25.0 and sample_pps < 0.65 * delivery_rate_pps_ ) {
+    rate_samples_.clear();
+    rate_samples_.emplace_back( now_ms, sample_pps );
+    cwnd_ = max( 16.0, 1.2 * sample_pps * min_rtt_ms_ / 1000.0 );
+    last_control_ms_ = now_ms;
+    return;
+  }
   const double ceiling = queued_ms < 5.0 ? 1.5 * target : target;
   cwnd_ = max( 16.0, min( 4096.0, max( target, min( cwnd_, ceiling ) ) ) );
   last_control_ms_ = now_ms;
