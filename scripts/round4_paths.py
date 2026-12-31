@@ -189,6 +189,15 @@ def playout(name, horizon, parent='r4_wait55'):
         (out / fn).write_bytes((src / fn).read_bytes())
 
 
+def live_peer(name, freshness, horizon=220, slots=4):
+    playout(name, horizon, 'r4_probeflight')
+    path = ROOT / 'experiments' / ('r4_' + name) / 'scheduler.cc'
+    cc = replace(path.read_text(), 'now - peer.last_ack_timestamp <= 10',
+                 'now - peer.last_ack_timestamp <= ' + freshness)
+    cc = replace(cc, 'path.in_flight_packets >= 4', 'path.in_flight_packets >= ' + str(slots))
+    path.write_bytes(cc.encode())
+
+
 def restart():
     src = ROOT / 'experiments/r4_rxclock'
     out = ROOT / 'experiments/r4_restart'
@@ -236,3 +245,6 @@ if __name__ == '__main__':
     playout('play185', 185)
     playout('play220', 220)
     playout('combo220', 220, 'r4_probeflight')
+    live_peer('livehalf', 'peer.rtt_ms / 2')
+    live_peer('liveone', 'peer.rtt_ms')
+    live_peer('live12', 'peer.rtt_ms', slots=12)

@@ -56,9 +56,29 @@ ReorderResult ReorderBuffer::insert( const ContestMessage & message )
   if ( sequence > next_expected_ ) {
     buffered_.emplace( sequence, message );
     const size_t limit = SKIP_AFTER_BUFFERED ? SKIP_AFTER_BUFFERED : MAX_REORDER_DISTANCE + 1;
-    if ( buffered_.size() < limit ) {
+    // Only age packets actually waiting here. The sender timestamp changes on
+    // retries, and the two paths can have very different propagation times.
+    using std::chrono::milliseconds;
+    const auto now = Clock::now();
+    if ( message.header.path_id < 2 ) {
+      recent_[message.header.path_id] = now;
+    }
+    while ( not arrivals_.empty() and arrivals_.front().first < next_expected_ ) {
+      arrivals_.pop_front();
+    }
+    arrivals_.emplace_back( sequence, now );
+    // Keep full recovery space during outages/burst losses. Only release an
+    // isolated hole when both links are active and the oldest packet is late.
+    const bool isolated = buffered_.begin()->first == next_expected_ + 1;
+    const bool late = isolated and buffered_.size() >= 128
+      and now - recent_[0] <= milliseconds( 20 )
+      and now - recent_[1] <= milliseconds( 20 )
+      and now - last_skip_ >= milliseconds( 12 )
+      and now - arrivals_.front().second >= milliseconds( 220 );
+    if ( not late and buffered_.size() < limit ) {
       return make_result( false, true );
     }
+    last_skip_ = now;
     next_expected_ = buffered_.begin()->first;
   } else {
     result.delivered.push_back( message );
