@@ -1,0 +1,286 @@
+{
+  "202601": {
+    "score": {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 96.8881,
+        "scheduling": 99.5456,
+        "loss_recovery": 96.0053,
+        "reorder_and_delay": 81.0971
+      },
+      "raw_score": 93.384,
+      "max_score": 100,
+      "final_score": 93.384
+    },
+    "sent": 223629,
+    "delivered": 221258,
+    "never_arrived_by_end": 813,
+    "arrived_not_delivered": 1558,
+    "first_lost_eligible": 10539,
+    "recovered_in_1s": 10118,
+    "recovered_in_1s_not_delivered": 691,
+    "actual_p95_ms": 237.687503,
+    "same_deliveries_ideal_p95_ms": 218.055134,
+    "post_prefix_p95_ms": 85.191609,
+    "wait_over_ms": {
+      "60": 209075,
+      "70": 207303,
+      "100": 199151,
+      "150": 98125,
+      "200": 52395,
+      "220": 15317
+    },
+    "over_100ms_by_delivery_phase": {
+      "normal": 167314,
+      "slow": 18107,
+      "outage": 13730
+    },
+    "over_100ms_by_latest_prefix_arrival": {
+      "only_actual_over_100ms": 12384,
+      "loss_B_to_A": 165128,
+      "loss_B_to_B": 14116,
+      "original_B_to_B": 2788,
+      "loss_A_to_A": 2398,
+      "loss_A_to_B": 1962,
+      "retry_won_A_to_B": 233,
+      "retry_won_B_to_A": 142
+    },
+    "unique_prefix_blockers_over_100ms": 5220,
+    "B_loss_A_win_unique_blockers": 3956,
+    "B_loss_A_win_first_send_to_winning_send": {
+      "median_ms": 216.0924085,
+      "p95_ms": 228.05124
+    },
+    "B_loss_A_win_winning_send_to_arrival": {
+      "median_ms": 36.9404085,
+      "p95_ms": 58.953878
+    },
+    "frozen_arrivals_strict_deadline": {
+      "60": {
+        "extra_drops": 106182,
+        "ideal_p95_ms": 56.214848
+      },
+      "70": {
+        "extra_drops": 35606,
+        "ideal_p95_ms": 68.487981
+      },
+      "100": {
+        "extra_drops": 11629,
+        "ideal_p95_ms": 76.161717
+      },
+      "150": {
+        "extra_drops": 8566,
+        "ideal_p95_ms": 98.009743
+      },
+      "200": {
+        "extra_drops": 7314,
+        "ideal_p95_ms": 145.184836
+      }
+    },
+    "oracle_excluding_first_losses": {
+      "A": {
+        "extra_drops": 1116,
+        "ideal_p95_ms": 216.117038
+      },
+      "B": {
+        "extra_drops": 8400,
+        "ideal_p95_ms": 115.09886
+      },
+      "both": {
+        "extra_drops": 9516,
+        "ideal_p95_ms": 74.979277
+      }
+    }
+  },
+  "202602": {
+    "score": {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 96.6609,
+        "scheduling": 91.8496,
+        "loss_recovery": 98.3416,
+        "reorder_and_delay": 82.5092
+      },
+      "raw_score": 92.3403,
+      "max_score": 100,
+      "final_score": 92.3403
+    },
+    "sent": 222475,
+    "delivered": 220739,
+    "never_arrived_by_end": 513,
+    "arrived_not_delivered": 1223,
+    "first_lost_eligible": 7055,
+    "recovered_in_1s": 6938,
+    "recovered_in_1s_not_delivered": 427,
+    "actual_p95_ms": 224.413492,
+    "same_deliveries_ideal_p95_ms": 216.013211,
+    "post_prefix_p95_ms": 69.147379,
+    "wait_over_ms": {
+      "60": 212926,
+      "70": 211542,
+      "100": 204198,
+      "150": 93285,
+      "200": 51488,
+      "220": 12481
+    },
+    "over_100ms_by_delivery_phase": {
+      "normal": 171731,
+      "slow": 19125,
+      "outage": 13342
+    },
+    "over_100ms_by_latest_prefix_arrival": {
+      "only_actual_over_100ms": 10190,
+      "loss_B_to_A": 175334,
+      "loss_A_to_A": 2248,
+      "loss_B_to_B": 11382,
+      "original_B_to_B": 2604,
+      "original_A_to_A": 2,
+      "retry_won_A_to_B": 230,
+      "loss_A_to_B": 1684,
+      "retry_won_B_to_A": 524
+    },
+    "unique_prefix_blockers_over_100ms": 3747,
+    "B_loss_A_win_unique_blockers": 2730,
+    "B_loss_A_win_first_send_to_winning_send": {
+      "median_ms": 214.956923,
+      "p95_ms": 222.057065
+    },
+    "B_loss_A_win_winning_send_to_arrival": {
+      "median_ms": 35.8953715,
+      "p95_ms": 45.913153
+    },
+    "frozen_arrivals_strict_deadline": {
+      "60": {
+        "extra_drops": 110191,
+        "ideal_p95_ms": 57.081335
+      },
+      "70": {
+        "extra_drops": 27016,
+        "ideal_p95_ms": 68.318647
+      },
+      "100": {
+        "extra_drops": 8233,
+        "ideal_p95_ms": 75.285193
+      },
+      "150": {
+        "extra_drops": 5760,
+        "ideal_p95_ms": 92.193684
+      },
+      "200": {
+        "extra_drops": 5386,
+        "ideal_p95_ms": 126.896547
+      }
+    },
+    "oracle_excluding_first_losses": {
+      "A": {
+        "extra_drops": 1002,
+        "ideal_p95_ms": 214.952815
+      },
+      "B": {
+        "extra_drops": 5583,
+        "ideal_p95_ms": 108.889749
+      },
+      "both": {
+        "extra_drops": 6585,
+        "ideal_p95_ms": 73.199074
+      }
+    }
+  },
+  "202603": {
+    "score": {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 96.5974,
+        "scheduling": 96.2176,
+        "loss_recovery": 96.7658,
+        "reorder_and_delay": 81.4421
+      },
+      "raw_score": 92.7557,
+      "max_score": 100,
+      "final_score": 92.7557
+    },
+    "sent": 222789,
+    "delivered": 220594,
+    "never_arrived_by_end": 694,
+    "arrived_not_delivered": 1501,
+    "first_lost_eligible": 8441,
+    "recovered_in_1s": 8168,
+    "recovered_in_1s_not_delivered": 709,
+    "actual_p95_ms": 234.444577,
+    "same_deliveries_ideal_p95_ms": 216.051047,
+    "post_prefix_p95_ms": 75.32616,
+    "wait_over_ms": {
+      "60": 210510,
+      "70": 208842,
+      "100": 201551,
+      "150": 93740,
+      "200": 52039,
+      "220": 13658
+    },
+    "over_100ms_by_delivery_phase": {
+      "normal": 169673,
+      "slow": 18867,
+      "outage": 13011
+    },
+    "over_100ms_by_latest_prefix_arrival": {
+      "loss_B_to_A": 171688,
+      "loss_B_to_B": 12121,
+      "only_actual_over_100ms": 10895,
+      "loss_A_to_A": 913,
+      "original_B_to_B": 3532,
+      "original_A_to_A": 12,
+      "loss_A_to_B": 1932,
+      "retry_won_A_to_B": 427,
+      "retry_won_B_to_A": 31
+    },
+    "unique_prefix_blockers_over_100ms": 4438,
+    "B_loss_A_win_unique_blockers": 2995,
+    "B_loss_A_win_first_send_to_winning_send": {
+      "median_ms": 214.98346,
+      "p95_ms": 227.975045
+    },
+    "B_loss_A_win_winning_send_to_arrival": {
+      "median_ms": 36.071951,
+      "p95_ms": 51.032039
+    },
+    "frozen_arrivals_strict_deadline": {
+      "60": {
+        "extra_drops": 108590,
+        "ideal_p95_ms": 57.984852
+      },
+      "70": {
+        "extra_drops": 23086,
+        "ideal_p95_ms": 68.205573
+      },
+      "100": {
+        "extra_drops": 9795,
+        "ideal_p95_ms": 76.096366
+      },
+      "150": {
+        "extra_drops": 6613,
+        "ideal_p95_ms": 91.961609
+      },
+      "200": {
+        "extra_drops": 6124,
+        "ideal_p95_ms": 131.200367
+      }
+    },
+    "oracle_excluding_first_losses": {
+      "A": {
+        "extra_drops": 975,
+        "ideal_p95_ms": 214.992461
+      },
+      "B": {
+        "extra_drops": 6546,
+        "ideal_p95_ms": 113.125843
+      },
+      "both": {
+        "extra_drops": 7521,
+        "ideal_p95_ms": 74.049348
+      }
+    }
+  }
+}
