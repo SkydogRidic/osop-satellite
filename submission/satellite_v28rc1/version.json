@@ -1,0 +1,73 @@
+{
+  "version": "v28rc1",
+  "candidate": "r12_refill",
+  "base": "v27",
+  "status": "experimental",
+  "zip": "OSOP_卫星优化_v28rc1.zip",
+  "archive_sha256": "0ba68ead47c8e8ea2bc9f9797104ac104b1978796c4748ca208aede986bf20bb",
+  "files": {
+    "controller.cc": "fd9ffec8c81a6369205fc4bc8a784ee29e165670ac85e5e5fb3107dcbebd91ec",
+    "controller.hh": "383af5c3a19321f304f50bfa54185a658e7866c4af7d773085a850d0fd946ad3",
+    "loss_recovery.cc": "3b84163ba59d673084819e943948df609117ab2b0fc7966e712de63cec16298d",
+    "loss_recovery.hh": "1552753abf4d28688acb13ed536fa475b1b4168bbba1a6ac59f590d8dd4c01ce",
+    "reorder.cc": "340aa08b7d79bb7c8589b60a258fbcfa1d7469a13d2676e204e2195888d458ca",
+    "reorder.hh": "44188004a281d2677958effa045404fff026fc4153a2e4a86fd5e117234351e4",
+    "scheduler.cc": "005b601f97ea466c899b6284080d8e6bd0793d91dc3905e9668139507781bb2b",
+    "scheduler.hh": "c6544c73d53cac4e6757695bbcdae4907e05139db771d01e1e9ec98e9fbc5fa4"
+  },
+  "scores": "99.6825,99.6168,99.6342",
+  "components": "{\"goodput\": 100.0, \"scheduling\": 100.0, \"loss_recovery\": 98.5369, \"reorder_and_delay\": 100.0}",
+  "baseline_medians": [
+    99.4217,
+    99.363,
+    99.263
+  ],
+  "comparison": {
+    "margin": 0.2726,
+    "threshold": 0.3,
+    "wins": 3,
+    "gates": {
+      "two_wins": true,
+      "above_noise": false,
+      "goodput": true,
+      "recovery": true
+    },
+    "passes_numeric_gates": false
+  },
+  "batch_medians": [
+    99.6342,
+    99.5981,
+    99.6333
+  ],
+  "mean_median": 99.6219,
+  "min_score": 99.1938,
+  "max_score": 99.6825,
+  "retries": 0,
+  "means": {
+    "goodput_mbps": 42.9224,
+    "reorder_p95_ms": 54.0607,
+    "queueing_delay_p95_ms": 22.4905,
+    "first_sent": 233757.1111,
+    "delivered": 229286.4444,
+    "first_lost": 5099.5556,
+    "recovered_1s": 5008.6667,
+    "retransmissions": 5670.4444,
+    "duplicate_arrivals": 437.8889,
+    "timeout_events": 18.1111,
+    "delivery_pct": 98.0874,
+    "late": 90.8889,
+    "no_retry": 16.3333,
+    "delivered_repair": 1197.2222,
+    "over100": 3854.7778,
+    "retry_lost": 92,
+    "components": {
+      "goodput": 99.9415,
+      "scheduling": 100.0,
+      "loss_recovery": 98.2141,
+      "reorder_and_delay": 100.0
+    }
+  },
+  "median_mbps": 42.930576,
+  "median_recovery": 98.5135,
+  "median_delivery_pct": 98.07
+}

@@ -144,6 +144,13 @@ static void refill( const bool receiver_clock )
   a.recv_timestamp_valid = receiver_clock;
   for ( unsigned int i = 0; i < 200; ++i ) { echo( 190, 6 ); }
   assert( c.window_size() < 60 );
+#ifdef CHECK_CRUISE
+  // The queue briefly drains but the receiver still sees a sparse stream.
+  // A low RTT on its own is not evidence for adding half a window in one RTT.
+  const auto slow = c.window_size();
+  for ( unsigned int i = 0; i < 26; ++i ) { echo( 181, 6 ); }
+  assert( c.window_size() <= slow + 3 );
+#endif
   for ( unsigned int i = 0; i < 6; ++i ) { echo( 181, i % 2 ); }
   const auto low = c.window_size();
   tick += 90;
@@ -157,6 +164,98 @@ static void refill( const bool receiver_clock )
   } else {
     assert( half == low and high == low );
   }
+}
+#endif
+
+#ifdef CHECK_BURST
+static void compression()
+{
+  Scheduler s;
+  std::vector<PathState> paths( 2 );
+  tick = 800;
+  paths[0].available = false;
+  auto & b = paths[1];
+  b.path_id = 1;
+  b.last_ack_timestamp = tick;
+  b.congestion_window = 600;
+  b.rtt_ms = 180;
+  const auto p = original( 1, 1 );
+  for ( int i = 0; i < 64; ++i ) { assert( s.choose_path( p, paths ) == 1 ); }
+  tick += 800;
+  b.last_ack_timestamp = tick;
+  for ( int i = 0; i < 12; ++i ) { assert( s.choose_path( p, paths ) == 1 ); }
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  for ( int ms = 0; ms < 40; ++ms ) {
+    b.last_ack_timestamp = ++tick;
+    for ( int i = 0; i < 4; ++i ) { assert( s.choose_path( p, paths ) == 1 ); }
+  }
+}
+#endif
+
+#ifdef CHECK_AGE
+static void stale_after_step()
+{
+  Scheduler s;
+  std::vector<PathState> paths( 2 );
+  tick = 6000;
+  paths[0].last_ack_timestamp = tick;
+  paths[0].rtt_ms = 80;
+  paths[0].in_flight_packets = paths[0].congestion_window = 120;
+  auto & b = paths[1];
+  b.path_id = 1;
+  b.last_ack_timestamp = 3500;
+  b.rtt_ms = 190;
+  b.congestion_window = 640;
+  const auto p = original( 2, 1 );
+  assert( s.choose_path( p, paths ) == 1 );
+  // No new ACK, but the clock lands within a few ms of the old B echo.
+  tick = 3502;
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  for ( int i = 0; i < 189; ++i ) {
+    paths[0].last_ack_timestamp = ++tick;
+    assert( s.choose_path( p, paths ) == NO_PATH );
+  }
+  paths[0].last_ack_timestamp = ++tick;
+  assert( s.choose_path( p, paths ) == 1 );
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  b.last_ack_timestamp = ++tick;
+  assert( s.choose_path( p, paths ) == 1 );
+}
+#endif
+
+#ifdef CHECK_SLOT
+static void backoff()
+{
+  Scheduler s;
+  std::vector<PathState> paths( 2 );
+  tick = 2000;
+  for ( uint16_t i = 0; i < 2; ++i ) {
+    paths[i].path_id = i;
+    paths[i].rtt_ms = i ? 190 : 85;
+    paths[i].rto_ms = 210;
+    paths[i].in_flight_packets = paths[i].congestion_window = 110;
+    paths[i].last_ack_timestamp = tick;
+  }
+  auto p = original( 50, 0 );
+  p.retransmission = true;
+  p.send_timestamp -= 140;
+  assert( s.choose_path( p, paths ) == 0 );
+  ++p.sequence_number;
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  paths[1].last_ack_timestamp = ++tick;
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  --paths[1].in_flight_packets;
+  assert( s.choose_path( p, paths ) == 1 );
+  ++paths[1].in_flight_packets;
+  ++p.sequence_number;
+  paths[0].last_ack_timestamp = ++tick;
+  assert( s.choose_path( p, paths ) == 0 );
+  assert( s.choose_path( p, paths ) == NO_PATH );
+  paths[1].available = false;
+  assert( s.choose_path( p, paths ) == 0 );
+  paths[1].available = true;
+  p.send_timestamp = tick - 600;
+  assert( s.choose_path( p, paths ) == 0 );
 }
 #endif
 
@@ -217,6 +316,15 @@ int main()
 #endif
 #ifdef CHECK_STEADY
   migration();
+#endif
+#ifdef CHECK_SLOT
+  backoff();
+#endif
+#ifdef CHECK_AGE
+  stale_after_step();
+#endif
+#ifdef CHECK_BURST
+  compression();
 #endif
 #ifdef CHECK_COVERED_SACK
   feedback();

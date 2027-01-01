@@ -1,0 +1,230 @@
+{
+  "mode": "synthetic-stress",
+  "case": "thin",
+  "cfg": {
+    "label": "卫星多链路",
+    "duration_s": 60,
+    "max_score": 100,
+    "paths": 2,
+    "baseline_modules": [
+      "congestion",
+      "loss_recovery",
+      "scheduler",
+      "reorder"
+    ],
+    "challenge_modules": [
+      "congestion",
+      "loss_recovery",
+      "scheduler",
+      "reorder"
+    ],
+    "path_a": {
+      "uplink_file": "path_a.trace",
+      "downlink_file": "path_a.trace",
+      "delay_ms": 35,
+      "loss_rate": 0.011,
+      "buffer_bytes": 85500,
+      "link_mbps": 22
+    },
+    "path_b": {
+      "uplink_file": "path_b.trace",
+      "downlink_file": "path_b.trace",
+      "delay_ms": 96,
+      "loss_rate": 0.02,
+      "buffer_bytes": 94500,
+      "link_mbps": 42
+    },
+    "score_weights": {
+      "goodput": 0.25,
+      "scheduling": 0.25,
+      "loss_recovery": 0.25,
+      "reorder_and_delay": 0.25
+    },
+    "outages": [
+      [
+        36,
+        39
+      ],
+      [
+        48,
+        52
+      ]
+    ]
+  },
+  "spec": [
+    [
+      22,
+      35,
+      0.011,
+      57,
+      [
+        10,
+        18
+      ],
+      2,
+      [
+        36,
+        39
+      ]
+    ],
+    [
+      42,
+      96,
+      0.02,
+      63,
+      [
+        21,
+        29
+      ],
+      8,
+      [
+        48,
+        52
+      ]
+    ]
+  ],
+  "retries": [],
+  "files": {
+    "controller.cc": "fd9ffec8c81a6369205fc4bc8a784ee29e165670ac85e5e5fb3107dcbebd91ec",
+    "controller.hh": "383af5c3a19321f304f50bfa54185a658e7866c4af7d773085a850d0fd946ad3",
+    "loss_recovery.cc": "3b84163ba59d673084819e943948df609117ab2b0fc7966e712de63cec16298d",
+    "loss_recovery.hh": "1552753abf4d28688acb13ed536fa475b1b4168bbba1a6ac59f590d8dd4c01ce",
+    "reorder.cc": "340aa08b7d79bb7c8589b60a258fbcfa1d7469a13d2676e204e2195888d458ca",
+    "reorder.hh": "44188004a281d2677958effa045404fff026fc4153a2e4a86fd5e117234351e4",
+    "scheduler.cc": "3851658a151060d77065d950afeac28ac6735d2140fe46c72a19b37bb4f360c0",
+    "scheduler.hh": "9d8a416fd5de05fa84cc827c89183731321b5722f2e0600d1224a2ca1de1d8b0"
+  },
+  "archive_sha256": "0673bf5e9128fe8d99a512f0334dae914fa85f502d7c4bae345c73e4ae4e0595",
+  "rounds": [
+    {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 99.9859,
+        "scheduling": 100.0,
+        "loss_recovery": 96.9601,
+        "reorder_and_delay": 99.2357
+      },
+      "raw_score": 99.0454,
+      "max_score": 100,
+      "final_score": 99.0454,
+      "seed": 310001,
+      "attempt": 0,
+      "metrics": {
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "first_sent": 259786,
+        "delivered": 254290,
+        "undelivered": 5496,
+        "first_missing": 57,
+        "retransmissions": 7344,
+        "out_of_order_arrivals": 148603,
+        "first_duplicate": null,
+        "first_regression": null,
+        "duplicate_arrivals": 573,
+        "background_packets": 0,
+        "duplicate_delivery_count": 0,
+        "out_of_order_count": 0,
+        "unique_delivery_ratio": 0.9788441255494907,
+        "first_lost": 6645,
+        "recovered_1s": 6443,
+        "goodput_mbps": 47.603088,
+        "capacity_mbps": 52.8998,
+        "queueing_delay_p95_ms": 20.648874,
+        "b_during_a_outage_mbps": 39.091104,
+        "a_during_b_outage_mbps": 20.591064000000003,
+        "reorder_p95_ms": 67.184205,
+        "timeout_events": 30
+      },
+      "diagnosis": {
+        "first_retry_median_ms": [
+          90.832,
+          143.465
+        ],
+        "totals": {
+          "delivered_repair": 1782,
+          "late": 202,
+          "lostA": 1441,
+          "lostB": 5204,
+          "no_retry": 36,
+          "over100": 8272,
+          "over150": 6677,
+          "over200": 4987,
+          "over70": 11711,
+          "over80": 9571,
+          "retried_nonloss": 626,
+          "retry_lost": 180
+        },
+        "sample_clock_regressions_ms": [
+          998
+        ],
+        "a_dip_wait_p95_ms": [
+          351.997139,
+          315.264088,
+          46.873658,
+          80.214142,
+          20.083829,
+          32.099783,
+          51.224449,
+          15.057743
+        ],
+        "after_dip_first_arrival_mbps": [
+          16.982784000000002,
+          17.982432
+        ],
+        "late_by_second": {
+          "0": 1,
+          "1": 2,
+          "3": 1,
+          "4": 2,
+          "5": 1,
+          "6": 1,
+          "7": 1,
+          "9": 4,
+          "10": 60,
+          "11": 3,
+          "12": 1,
+          "13": 1,
+          "14": 1,
+          "15": 2,
+          "16": 1,
+          "18": 9,
+          "19": 3,
+          "21": 19,
+          "22": 1,
+          "27": 1,
+          "28": 29,
+          "29": 28,
+          "33": 2,
+          "35": 7,
+          "36": 2,
+          "38": 3,
+          "39": 1,
+          "40": 1,
+          "41": 2,
+          "44": 1,
+          "45": 1,
+          "46": 1,
+          "48": 1,
+          "53": 1,
+          "54": 1,
+          "55": 2,
+          "56": 3,
+          "57": 1
+        }
+      }
+    }
+  ],
+  "source": "age",
+  "sources_lf_sha256": {
+    "controller.cc": "fd9ffec8c81a6369205fc4bc8a784ee29e165670ac85e5e5fb3107dcbebd91ec",
+    "controller.hh": "383af5c3a19321f304f50bfa54185a658e7866c4af7d773085a850d0fd946ad3",
+    "loss_recovery.cc": "3b84163ba59d673084819e943948df609117ab2b0fc7966e712de63cec16298d",
+    "loss_recovery.hh": "1552753abf4d28688acb13ed536fa475b1b4168bbba1a6ac59f590d8dd4c01ce",
+    "reorder.cc": "340aa08b7d79bb7c8589b60a258fbcfa1d7469a13d2676e204e2195888d458ca",
+    "reorder.hh": "44188004a281d2677958effa045404fff026fc4153a2e4a86fd5e117234351e4",
+    "scheduler.cc": "3851658a151060d77065d950afeac28ac6735d2140fe46c72a19b37bb4f360c0",
+    "scheduler.hh": "9d8a416fd5de05fa84cc827c89183731321b5722f2e0600d1224a2ca1de1d8b0"
+  }
+}

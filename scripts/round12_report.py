@@ -14,7 +14,7 @@ from round4_report import extract
 from round11_archive import ROOT, check_scores, digest
 from round12_stress import CASES, config
 from satellite_tail import analyse
-from lab.metrics import collect
+from lab.metrics import BITS, collect
 from lab.runner import diagnostics
 from lab.scoring import evaluate
 from lab.submission import ALLOWED, read_sources
@@ -52,7 +52,14 @@ def stress_cfg(case, folder=None):
 
 def check(data):
     assert sources(data['source']) == data['sources_lf_sha256']
-    assert set(data['files']) == ALLOWED
+    if data['source'] == 'base':
+        # The historical v2.7 ZIP has CRLF in two files; compare its actual
+        # archive bytes rather than the normalized Git checkout for those.
+        raw = (ROOT / 'submission/OSOP_卫星优化_v27.zip').read_bytes()
+        assert data['archive_sha256'] == sha(raw)
+        assert data['files'] == {k: sha(v) for k, v in read_sources('v27.zip', raw).items()}
+    else:
+        assert data['files'] == data['sources_lf_sha256']
     if data['mode'] == 'public-retained':
         check_scores(data)
         errors = [e for _, _, e in data['retries']]
@@ -74,8 +81,10 @@ def check(data):
         assert m['duplicate_delivery_count'] == m['out_of_order_count'] == 0
         assert t['lostA'] + t['lostB'] == m['first_lost']
         assert t['late'] == m['first_lost'] - m['recovered_1s']
+        assert sum(row['diagnosis']['late_by_second'].values()) == t['late']
+        assert 0 <= t['no_retry'] <= t['late']
         assert 0 <= t['delivered_repair'] <= m['first_lost']
-        assert m['goodput_mbps'] == m['delivered'] * (1404 * 8 / 1e6) / m['duration_s']
+        assert m['goodput_mbps'] == m['delivered'] * BITS / m['duration_s']
 
 
 def record(run):
