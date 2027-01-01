@@ -1,0 +1,139 @@
+{
+  "scenario": "satellite",
+  "final_score": 99.2623,
+  "components": {
+    "goodput": 99.1945,
+    "scheduling": 100.0,
+    "loss_recovery": 97.8548,
+    "reorder_and_delay": 100.0
+  },
+  "rounds": [
+    {
+      "scenario": "satellite",
+      "valid": true,
+      "components": {
+        "goodput": 99.1945,
+        "scheduling": 100.0,
+        "loss_recovery": 97.8548,
+        "reorder_and_delay": 100.0
+      },
+      "raw_score": 99.2623,
+      "max_score": 100,
+      "final_score": 99.2623,
+      "seed": 202601,
+      "attempt": 0,
+      "metrics": {
+        "first_sent": 230781,
+        "delivered": 226525,
+        "first_lost": 5594,
+        "recovered_1s": 5474,
+        "retransmissions": 6057,
+        "duplicate_arrivals": 380,
+        "reorder_p95_ms": 54.185384,
+        "goodput_mbps": 42.405480000000004,
+        "queueing_delay_p95_ms": 21.647409,
+        "duplicate_delivery_count": 0,
+        "out_of_order_count": 0,
+        "timeout_events": 18,
+        "compile_ok": true,
+        "run_ok": true,
+        "duration_s": 60,
+        "capacity_mbps": 47.4998,
+        "b_40_43_mbps": 37.256544,
+        "a_45_48_mbps": 18.720000000000002
+      },
+      "diagnosis": {
+        "first_retry_median_ms": [
+          81.031,
+          131.92
+        ],
+        "totals": {
+          "delivered_repair": 1903,
+          "late": 120,
+          "lostA": 983,
+          "lostB": 4611,
+          "no_retry": 55,
+          "over100": 3978,
+          "over150": 2597,
+          "over200": 1465,
+          "over70": 5291,
+          "over80": 4664,
+          "retried_nonloss": 395,
+          "retry_lost": 88
+        },
+        "sample_clock_regressions_ms": [
+          2372
+        ],
+        "a_dip_wait_p95_ms": [
+          393.134226,
+          32.901628,
+          33.754126,
+          42.859802,
+          45.195028
+        ],
+        "after_dip_first_arrival_mbps": [
+          13.051584,
+          17.746560000000002
+        ],
+        "late_by_second": {
+          "0": 1,
+          "2": 2,
+          "7": 2,
+          "10": 1,
+          "11": 1,
+          "12": 2,
+          "13": 1,
+          "15": 10,
+          "19": 1,
+          "20": 4,
+          "26": 2,
+          "32": 1,
+          "33": 1,
+          "34": 1,
+          "35": 1,
+          "36": 1,
+          "39": 4,
+          "40": 3,
+          "42": 5,
+          "43": 3,
+          "45": 1,
+          "47": 8,
+          "48": 51,
+          "51": 1,
+          "52": 3,
+          "53": 1,
+          "54": 2,
+          "56": 3,
+          "57": 1,
+          "58": 2
+        }
+      }
+    }
+  ],
+  "max_score": 100,
+  "mode": "public-retained",
+  "files": {
+    "controller.cc": "67120b9309e0c7698bf822aabd4e496c7e5658aaa6d92e9e334bacd678a87191",
+    "controller.hh": "aff96cdbaad50b191290ceee5bbf405da644cad05511d03891723455abab85ff",
+    "loss_recovery.cc": "3b84163ba59d673084819e943948df609117ab2b0fc7966e712de63cec16298d",
+    "loss_recovery.hh": "1552753abf4d28688acb13ed536fa475b1b4168bbba1a6ac59f590d8dd4c01ce",
+    "reorder.cc": "36c9aa6e0648b74933ab1f934cf6371cac3a75b1fe0cb630708fc08e605d0c34",
+    "reorder.hh": "6117e7f68bf6922701e50ad67f01cc669c52e5b78ef1f644590c0c78ecffa6e6",
+    "scheduler.cc": "005b601f97ea466c899b6284080d8e6bd0793d91dc3905e9668139507781bb2b",
+    "scheduler.hh": "c6544c73d53cac4e6757695bbcdae4907e05139db771d01e1e9ec98e9fbc5fa4"
+  },
+  "started": "2027-01-01T13:13:37+08:00",
+  "retries": [],
+  "archive_sha256": "8a649287f579c8e5c9b4dc7cea2866feec0db0c86b44f90216c9f6ae5e94760d",
+  "source": "epoch",
+  "sources_lf_sha256": {
+    "controller.cc": "67120b9309e0c7698bf822aabd4e496c7e5658aaa6d92e9e334bacd678a87191",
+    "controller.hh": "aff96cdbaad50b191290ceee5bbf405da644cad05511d03891723455abab85ff",
+    "loss_recovery.cc": "3b84163ba59d673084819e943948df609117ab2b0fc7966e712de63cec16298d",
+    "loss_recovery.hh": "1552753abf4d28688acb13ed536fa475b1b4168bbba1a6ac59f590d8dd4c01ce",
+    "reorder.cc": "36c9aa6e0648b74933ab1f934cf6371cac3a75b1fe0cb630708fc08e605d0c34",
+    "reorder.hh": "6117e7f68bf6922701e50ad67f01cc669c52e5b78ef1f644590c0c78ecffa6e6",
+    "scheduler.cc": "005b601f97ea466c899b6284080d8e6bd0793d91dc3905e9668139507781bb2b",
+    "scheduler.hh": "c6544c73d53cac4e6757695bbcdae4907e05139db771d01e1e9ec98e9fbc5fa4"
+  }
+}
